@@ -9587,7 +9587,7 @@ tasks:
     title: Keep the project write lock when a value looks like --dry-run
     description: Found by the 2026-12-02 focused audit (docs/audit/replan-focused-audit-2026-12-02.md). The pre-dispatch scanner treats a standalone --dry-run argument as a preview flag even when it is the value of a preceding string flag, so a write whose text value is --dry-run skips .replan/write.lock. Parse flag values before deciding the lock, and test that a value equal to --dry-run still locks while a real --dry-run does not.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     planned_start: "2026-12-02"
     planned_finish: "2026-12-02"
     assignee_hint:
@@ -9615,7 +9615,7 @@ tasks:
     title: Clear leftover remaining on consumed demands
     description: Found by the 2026-12-02 focused audit (docs/audit/replan-focused-audit-2026-12-02.md). Five consumed demands still store a positive remaining_amount, and consumed demands still count as load. Set those remainings to zero with actual set-remaining. Reject a consumed demand whose recorded remaining is not zero. Leave consumed demands that omit remaining_amount alone, because an omitted remainder already reads as zero.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     planned_start: "2026-12-02"
     planned_finish: "2026-12-02"
     assignee_hint:

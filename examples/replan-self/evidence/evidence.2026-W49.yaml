@@ -381,3 +381,29 @@ evidence:
     targets:
       - kind: task
         id: task.self.consumed-demand-remaining
+  - id: evidence.self.accept-write-lock-flag-value
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-02T16:00:46+07:00"
+    confidence: observed
+    summary: 'Maintainer accepted the write lock fix. Review took 5 minutes. CI overrun of 17 billable minutes against a plan of 10 is confirmed. CI measured from GitHub Actions runs 46840798885: 17 billable minutes. Review time stated by actor.human.maintainer: 5 minutes.'
+    targets:
+      - kind: task
+        id: task.self.write-lock-flag-value
+  - id: evidence.self.accept-consumed-demand-remaining
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-02T16:04:03+07:00"
+    confidence: observed
+    summary: 'Maintainer accepted clearing leftover remaining on consumed demands. Review took 5 minutes. CI overrun of 16 billable minutes against a plan of 10 is confirmed. CI measured from GitHub Actions runs 46843529154: 16 billable minutes. Review time stated by actor.human.maintainer: 5 minutes.'
+    targets:
+      - kind: task
+        id: task.self.consumed-demand-remaining

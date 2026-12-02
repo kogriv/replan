@@ -467,3 +467,91 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.accept-session-helper-subagent-transcripts
+  - id: actual.self-write-lock-flag-value.ci-github-actions.20261202T1600460700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.write-lock-flag-value
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.write-lock-flag-value.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 17
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-02T16:00:46+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-write-lock-flag-value
+  - id: actual.self-write-lock-flag-value.human-maintainer.20261202T1600460700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.write-lock-flag-value
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.write-lock-flag-value.maintainer
+    resource_ref:
+      kind: resource
+      id: resource.human.maintainer
+    amount: 0.08
+    unit: hours
+    measurement: stated
+    occurred_at: "2026-12-02T16:00:46+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-write-lock-flag-value
+  - id: actual.self-consumed-demand-remaining.ci-github-actions.20261202T1604030700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.consumed-demand-remaining
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.consumed-demand-remaining.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 16
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-02T16:04:03+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-consumed-demand-remaining
+  - id: actual.self-consumed-demand-remaining.human-maintainer.20261202T1604030700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.consumed-demand-remaining
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.consumed-demand-remaining.maintainer
+    resource_ref:
+      kind: resource
+      id: resource.human.maintainer
+    amount: 0.08
+    unit: hours
+    measurement: stated
+    occurred_at: "2026-12-02T16:04:03+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-consumed-demand-remaining
