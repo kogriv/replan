@@ -134,10 +134,10 @@ replan audit list --project /tmp/small-team --format markdown
 
 ## The self-planning project
 
-`examples/replan-self` holds RePlan's own plan: about 150 tasks with demands
-for the maintainer, an executor agent, a Codex coding agent, a reviewer role,
-CI minutes and a local environment, plus the evidence and actuals of the work
-done so far.
+`examples/replan-self` holds RePlan's own plan: 326 tasks as of 2026-12-02,
+with demands for the maintainer, an executor agent, a Codex coding agent, a
+reviewer role, CI minutes and a local environment, plus the evidence and
+actuals of the work done so far.
 
 ```bash
 replan next --project examples/replan-self
@@ -150,9 +150,10 @@ browser.
 
 The estimate report compares the sealed baseline with what was really spent.
 For the 38 tasks of the 2026-10-15 baseline, all finished, the agents were
-estimated at 138 agent hours and used about 35: a ratio of 0.26. That is the
-kind of answer RePlan exists to give, and the reason the next plan should be
-estimated differently.
+estimated at 138 agent hours and used about 35: a ratio of 0.26. The latest
+sealed calibration, `calibration.2026-11-16.agents-since-november`, is 0.33
+on 67 clean tasks. Cite that factor for a new project until it has its own
+sample.
 
 ## Working with a task tracker
 

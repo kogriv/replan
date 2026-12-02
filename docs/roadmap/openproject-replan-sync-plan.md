@@ -2,24 +2,29 @@
 
 Date: 2026-07-30
 
-Status: approved next dogfood block.
+Status: decision record. The OpenProject-primary mode described here is the
+current operating mode. The live loop is
+[`../spec/openproject-operator-loop.md`](../spec/openproject-operator-loop.md)
+and [`../agent-kit/README.md`](../agent-kit/README.md). This file is not an
+open work block.
 
 Related self-dogfood task:
 `task.self.expand-openproject-fixtures`.
 
 ## Purpose
 
-This document defines the next RePlan self-dogfood block after plan/resource
-calibration.
+This document records the dogfood block that made the OpenProject-primary
+operating mode concrete. That mode is current; this file is the decision
+record, not the next block of work.
 
-The goal is to make the OpenProject-primary operating mode concrete:
+The goal was:
 
 ```text
 OpenProject is the source of truth for tasks.
 RePlan is the resource-planning sidecar above those tasks.
 ```
 
-This block should turn that statement into a repeatable contract, fixture,
+The block turned that statement into a repeatable contract, fixture,
 validation procedure and operator workflow.
 
 ## Decision

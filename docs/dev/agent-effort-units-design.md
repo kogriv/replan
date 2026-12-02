@@ -6,9 +6,10 @@ Status: decided on 2026-11-04: option B.
 
 People estimate agent work the way they estimate their own: "this is about
 four hours". Agents then spend a fraction of that. In the self project the
-median actual is 0.21 of the estimate (39 clean tasks, see
-`estimate-calibration-design.md`); small tasks take about 0.5 of the
-estimate, large ones about 0.16.
+median actual was 0.21 of the estimate (39 clean tasks on 2026-11-02, see
+`estimate-calibration-design.md`); small tasks took about 0.5 of the
+estimate, large ones about 0.16. The later seal is 0.33 on 67 tasks
+(`calibration.2026-11-16.agents-since-november`).
 
 A new consumer wrote its estimates as people think of them, in agent hours,
 and found two things:
@@ -55,8 +56,8 @@ capacity in real agent hours. Load uses the calibration when one exists:
   unit applies. Without one, nothing changes.
 - **A starting factor.** A new project has no sample. Allow a provisional
   calibration with a factor a person enters and a cited source, for
-  example `replan estimate calibrate --prior 0.25 --source "another project,
-  39 tasks, 2026-11-02" ...`, sealed and approved like any calibration,
+  example `replan estimate calibrate --prior 0.33 --source "replan-self,
+  67 tasks, 2026-11-16" ...`, sealed and approved like any calibration,
   marked `method: prior`. `replan next` suggests replacing it as soon as
   the project's own sample reaches the minimum.
 - Planned amounts in the plan are not changed; `estimate apply` stays the

@@ -230,8 +230,8 @@ A project without eight clean tasks can start with a factor approved by a
 person and cited from another sample:
 
 ```sh
-replan estimate calibrate --prior 0.21 \
-  --source "replan-self, 39 tasks, 2026-11-02" \
+replan estimate calibrate --prior 0.33 \
+  --source "replan-self, 67 tasks, 2026-11-16" \
   --resource resource.ai.agent --unit agent_hours \
   --id calibration.start --name "Starting agent factor" \
   --approved-by actor.human.operator --dry-run

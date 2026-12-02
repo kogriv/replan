@@ -10,17 +10,14 @@ This file is retained for history; the approved specs and
 
 Purpose:
 
-Define the order in which RePlan design decisions should be discussed,
-approved, amended and documented.
-
-This document is not the product specification itself.
-
-This document is the checklist for producing the product specification without
-losing important points during discussion.
+This file recorded the order in which RePlan design decisions were discussed,
+approved, amended and documented. It is not the product specification, and it
+is not an open checklist. The approved specifications are authoritative.
 
 ## Working method
 
-For every design topic:
+This was the method used while the specifications were open. For every design
+topic:
 
 1. Assistant proposes a recommendation.
 2. Assistant explains the reasoning and tradeoffs.

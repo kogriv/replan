@@ -42,14 +42,17 @@ Run tests:
 go test ./...
 ```
 
-Run the full local lint gate (CI is currently paused):
+Run the full local lint gate. CI runs the same linter on findings new since
+the previous commit, or since the pull-request merge base
+(`.github/workflows/ci.yml`):
 
 ```bash
 golangci-lint run ./...
 ```
 
-The lint baseline is clean, so the full run must report zero issues; the gate
-is no longer limited to findings newer than a Git revision.
+The lint baseline is clean, so the full local run must report zero issues.
+The CI lint job reports only findings newer than the previous commit or the
+pull-request merge base.
 
 Validate the example project:
 
@@ -85,7 +88,7 @@ go run ./cmd/replan report estimates --project examples/replan-self --baseline b
 go run ./cmd/replan report waits --project /path/to/project --since 2026-10-01 --format markdown
 go run ./cmd/replan estimate calibrate --project examples/estimate-calibration --baseline baseline.fixture.original --resource resource.ai.executor --resource resource.ai.codex --unit agent_hours --tag calibration --by-size --exclude task.cal.09=actuals_judged --id calibration.fixture.agents --name "Fixture agent calibration" --approved-by actor.human.operator --dry-run --format markdown
 go run ./cmd/replan estimate calibrate --project examples/estimate-calibration --all-baselines --resource resource.ai.executor --resource resource.ai.codex --unit agent_hours --tag calibration --exclude task.cal.09=actuals_judged --id calibration.fixture.all --name "All baseline calibration" --approved-by actor.human.operator --dry-run --format markdown
-go run ./cmd/replan estimate calibrate --project /path/to/new-project --prior 0.21 --source "replan-self, 39 tasks, 2026-11-02" --resource resource.ai.agent --unit agent_hours --id calibration.start --name "Starting agent factor" --approved-by actor.human.operator --dry-run --format markdown
+go run ./cmd/replan estimate calibrate --project /path/to/new-project --prior 0.33 --source "replan-self, 67 tasks, 2026-11-16" --resource resource.ai.agent --unit agent_hours --id calibration.start --name "Starting agent factor" --approved-by actor.human.operator --dry-run --format markdown
 ```
 
 `report dashboard --output` writes the static overview and Gantt plus the
@@ -170,7 +173,7 @@ go run ./cmd/replan --help
 go run ./cmd/replan <command> <subcommand> --help
 ```
 
-Implemented command families as of 2026-10-30:
+Implemented command families as of 2026-12-02:
 
 - `version`, which needs no project and reports release, VCS, toolchain,
   platform and current project-format metadata; `--version` prints its compact
@@ -189,7 +192,7 @@ Implemented command families as of 2026-10-30:
   to set calibration measurement requirements; and `project set-status-date`,
   the audited way to move the project status date;
 - `workload`, with `--week`, `--resource`, `--resource-class`, `--unit`,
-  `--scenario` and `--demands`;
+  `--scenario`, `--demands` and `--raw`;
 - `report weekly`, `report state`, `report dashboard`, each with an optional
   in-memory `--scenario` overlay; `report estimates` against a named sealed
   estimate baseline; and read-only `report waits` over tracking-status audit
@@ -206,14 +209,15 @@ Implemented command families as of 2026-10-30:
   `list`, `show`, `apply` for sealed calibrations and calibration-linked
   scenarios;
 - `audit list`, `verify`;
-- `actual list`, `add-consumption`, `correct`, `set-remaining`, `close-demand`,
-  `reopen-demand`, `acknowledge-overrun`, `add-status`;
+- `evidence add`;
+- `actual list`, `add-consumption`, `correct`, `correct-status`, `set-remaining`,
+  `close-demand`, `reopen-demand`, `acknowledge-overrun`, `add-status`;
 - `resource add`, with optional actor creation for human and AI-agent
   resources, `resource list`, `resource set-name`, and `actor set-name`;
 - `capacity set`, which adds dated weekly capacity periods and closes the
   preceding period without rewriting its history;
-- `task add`, `task set-dates`, `task record-actual-window`, `task set-title`,
-  `task set-description`;
+- `task add`, `task set-dates`, `task set-scheduling`,
+  `task record-actual-window`, `task set-title`, `task set-description`;
 - `import openproject` from a file, a source profile or the API, with
   relations, time entries and resource sidecars;
 - `import github` from a versioned exported file or the GitHub REST API, with
@@ -262,9 +266,10 @@ A blob hash mismatch is `commit_journal_corrupt` (exit 2) and changes nothing;
 inspect `.replan/commit-pending/` before deciding how to repair it.
 
 The bindings layer is read-only. Canonical-writing commands, `import
-openproject` without `--dry-run` and `tracking suggest --write-candidates`
-refuse it even for `--dry-run` (`bindings_layer_read_only`, exit 8), and the
-layered store refuses any other project write. Report and run artifacts
+openproject` and `import github` without `--dry-run`, and `tracking suggest
+--write-candidates` refuse it even for `--dry-run`
+(`bindings_layer_read_only`, exit 8), and the layered store refuses any other
+project write. Report and run artifacts
 whose output directory is inside the project are also refused
 (`bindings_layer_output_in_project`, exit 8); select an outside directory for
 private-id dashboard output.

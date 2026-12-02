@@ -9,9 +9,12 @@ v2.13.2; shell policy in [`../../.shellcheckrc`](../../.shellcheckrc).
 
 ## How the gate works
 
-CI is paused. The local gate runs `golangci-lint run ./...` without a
-new-issues selector. Since the baseline was cleared on 2026-10-27, every
-finding fails the gate. `shellcheck` continues to run with no baseline.
+CI runs on every push to `main` and on pull requests (`.github/workflows/ci.yml`).
+The lint job runs golangci-lint v2.13.2 on findings new since the previous
+commit, or since the pull-request merge base, and `shellcheck` with no
+baseline. The local gate runs `golangci-lint run ./...` without a new-issues
+selector. Since the baseline was cleared on 2026-10-27, every finding fails
+that full run.
 
 Fixed while taking the baseline: an unused function, a loop that
 `staticcheck` simplifies, two if-else chains that are tagged switches, the four
@@ -37,8 +40,9 @@ mode.
 Taken again on 2026-10-15 with the same golangci-lint, the report shows that
 this list drifted with changes made after it: one more gocyclo finding in
 `cmd/replan/main.go`, and `internal/app/workload.go` reported as gocognit
-where this list has gocyclo, 21 findings against 20 here. They are not
-refreshed here; a run with `--new-from-rev` is what the gate checks.
+where this list has gocyclo, 21 findings against 20 here. The table below is
+that 2026-10-15 snapshot. Its `main.go` line numbers do not match the current
+tree. The annotations that remain are listed under the 2026-10-27 section.
 
 | Linter | Location | Finding |
 | --- | --- | --- |
@@ -93,19 +97,23 @@ The refactor:
 - kept only flat document renderers annotated, where extracting individual
   output lines would make byte-stable order harder to audit.
 
-Remaining `nolint` annotations:
+Remaining `nolint` annotations, as of 2026-12-02:
 
-- `cmd/replan/main.go`: `writeOpenProjectImportMarkdown` (`gocognit`,
+- `cmd/replan/cmd_imports.go`: `writeOpenProjectImportMarkdown` (`gocognit`,
   `gocyclo`) and `writeImportAcceptMarkdown` (`gocognit`, `gocyclo`) preserve
   byte-stable section order in flat Markdown renderers;
-- `cmd/replan/main.go`: `writeDependencyListMarkdown` (`gocyclo`),
-  `writeActualSetRemainingDryRunMarkdown` (`gocyclo`) and
-  `writeActualCloseDemandDryRunMarkdown` (`gocyclo`) keep conditional output
-  lines in their exact document order;
+- `cmd/replan/cmd_proposals.go`: `writeDependencyListMarkdown` (`gocyclo`)
+  keeps conditional output lines in their exact document order;
+- `cmd/replan/cmd_tracking.go`: `writeActualSetRemainingDryRunMarkdown`
+  (`gocyclo`, `gocognit`) and `writeActualCloseDemandDryRunMarkdown`
+  (`gocyclo`) keep conditional output lines in their exact document order;
 - `internal/reports/html.go`: `writeDashboardGanttChartHTML` (`gocyclo`) keeps
   the ordered HTML chart fragments together;
 - `internal/reports/markdown.go`: `WriteWeeklyMarkdown` (`gocyclo`) keeps the
-  weekly document's one-line output steps in byte-stable order.
+  weekly document's one-line output steps in byte-stable order;
+- `internal/app/wait_report.go`: `ReportService.Waits` (`gocyclo`) keeps
+  validation, history projection, aggregation and diagnostics in one read-only
+  report transaction.
 
 No golden file was regenerated. Existing import-accept golden coverage,
 OpenProject API pagination/error/retry tests, report HTML golden coverage,
@@ -117,4 +125,5 @@ pipelines: OpenProject preload errors remain ordered and stop before snapshot
 loading; tracking load and actor errors remain ordered and stop before
 analysis; workload load errors still precede scenario resolution; and a
 TaskJuggler conflicting mode still wins before actor and run-directory
-validation. Only the seven flat renderers above retain annotations.
+validation. The annotations that remain are the list above, including
+`ReportService.Waits`.

@@ -42,9 +42,9 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # Existing findings are the recorded baseline in
-      # docs/dev/lint-baseline-2026-09-24.md; only findings introduced by the
-      # pushed commits or the pull request fail this step.
+      # The full local run is clean (docs/dev/lint-baseline-2026-09-24.md).
+      # This step fails only findings new since the previous commit on a push,
+      # or since the merge base on a pull request.
       - name: golangci-lint, new findings only
         uses: golangci/golangci-lint-action@v9
         with:

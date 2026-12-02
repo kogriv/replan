@@ -1,8 +1,11 @@
 # Known gaps register
 
-Date: 2026-07-24, last updated 2026-09-24
+Date: 2026-07-24, last updated 2026-12-02
 
-Status: active gap register.
+Status: active gap register. Entries through GAP-032 are closed. GAP-033
+through GAP-035 are the open findings from the 2026-11-23 audit review that
+still have a task. Findings from that review that already have an accepted
+task are not repeated here.
 
 ## Purpose
 
@@ -802,7 +805,8 @@ Progress:
   command duplication, and the four remaining ordered pipelines are split into
   explicit stateful passes with failure precedence pinned by tests. Only seven
   flat byte-stable renderers retain narrowly justified annotations. The local
-  gate now checks the full run while CI is paused.
+  gate checks the full run. On that date CI was paused; it runs again, as
+  `.github/workflows/ci.yml` shows.
 
 - 2026-09-24: the lint gate and baseline are in CI
   (`docs/dev/lint-baseline-2026-09-24.md`);
@@ -1153,3 +1157,74 @@ evidence in the audit record. Only `cancelled` is accepted; resolving a
 dependency stays with `proposal suggest-dependencies`. Covered by three
 service tests and a smoke step that is refused without evidence and applies
 with it.
+
+### GAP-033: CI does not run the race detector, a Windows compile, govulncheck, or tests before a release build
+
+Status: open. Confirmed in the review of the 2026-11-23 audits
+([`../audit/replan-audit-review-2026-11-23.md`](../audit/replan-audit-review-2026-11-23.md),
+finding M9). The documentation that said CI was paused is corrected by
+`task.self.docs-in-step-with-binary`; the missing checks themselves are this
+gap.
+
+Location:
+
+- `.github/workflows/ci.yml`: the Go job runs `go test ./...` with no `-race`
+  and no `GOOS=windows` compile; there is no `govulncheck` step. TaskJuggler
+  tests that need `tj3` run only in the TaskJuggler job, so they skip on the
+  Go job;
+- `.github/workflows/release.yml`: the Release build job runs
+  `scripts/build-release.sh` and does not run tests.
+
+Observed impact: a race, a Windows compile failure, or a known vulnerability
+can reach `main`. A tag can build archives from a commit whose tests were not
+run in that workflow. The local full lint run is already clean, and a Windows
+build, vet and test compile were checked by hand during the audit; CI does
+not repeat them.
+
+Suggested resolution: add `go test -race` on the Go job, run the TaskJuggler
+tests where `tj3` is installed, add a Windows compile check and `govulncheck`,
+and run the tests before the release build. Keep the added minutes measured.
+
+Backlog: `task.self.ci-hardening`.
+
+### GAP-034: calibration factors are not scored out of sample
+
+Status: open. Confirmed in the review of the 2026-11-23 audits
+([`../audit/replan-audit-review-2026-11-23.md`](../audit/replan-audit-review-2026-11-23.md),
+finding F-14).
+
+Location: `internal/app/calibration.go`. The latest sealed self-plan
+calibration is `calibration.2026-11-16.agents-since-november`: factor 0.33 on
+67 clean tasks. The earlier seals are 0.21 on 32 tasks (2026-10-29) and
+0.2125 on 39 tasks (2026-11-02).
+
+Observed impact: `estimate calibrate` reports median, aggregate, quartile and
+size-band factors from tasks that already finished. Nothing measures whether
+a factor would have improved the estimates of tasks that finished later. The
+move from 0.21 to 0.33 is itself a sign that an old factor does not hold on
+the next window.
+
+Suggested resolution: for each cut date, calibrate on tasks finished before
+it and score the next window's tasks: error of the raw baseline versus the
+calibrated estimate. Record the protocol and the self-plan result.
+
+Backlog: `task.self.calibration-backtest`.
+
+### GAP-035: the session helper drops parallel subagent time
+
+Status: open. Found on 2026-11-23 while booking the audit review.
+
+Location: `scripts/agent-session-consumption.sh`. It measures the transcripts
+it is given. Claude Code writes subagent transcripts beside the parent
+session; passing them in with the parent adds nothing, while each file
+measured alone reports its own time.
+
+Observed impact: parallel subagent time is missing from the booked agent
+hours. A parent session and two overlapping subagents are counted as the
+parent only.
+
+Suggested resolution: treat each subagent transcript as its own session and
+report the parallel time the way parallel sessions are reported. Keep the
+current result for a transcript that has no subagents.
+
+Backlog: `task.self.session-helper-subagent-transcripts`.

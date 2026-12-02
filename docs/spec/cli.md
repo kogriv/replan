@@ -5,7 +5,7 @@ Date: 2026-07-06
 Status: approved implementation specification. Parts of it describe a wider
 surface than the binary implements.
 
-## Implementation status, 2026-10-28
+## Implementation status, 2026-12-02
 
 This contract was written ahead of the implementation. Read it together with
 the binary's own `--help`, which is authoritative for what exists.
@@ -13,8 +13,8 @@ the binary's own `--help`, which is authoritative for what exists.
 Implemented as specified, or narrower: the command families listed in
 [`../dev/getting-started.md`](../dev/getting-started.md), the JSON envelope,
 per-command `--project`/`-p`, `--format`, `--actor`, `--dry-run` and
-canonical-writer `--apply`, and Go CLI exit codes `0`, `1`, `2`, `4`, `5`, `6`
-and `8`.
+canonical-writer `--apply`, and Go CLI exit codes `0`, `1`, `2`, `3`, `4`,
+`5`, `6` and `8`. Exit `3` is `approver_not_human`.
 
 The project-independent `replan version [--format text|json]` command and the
 compact `replan --version` form are also implemented.
@@ -24,7 +24,7 @@ Specified here and not implemented:
 | Section | Not implemented |
 | --- | --- |
 | Global flags | global placement of `--project`, `--format`, `--actor` and `--dry-run`; `--agent`, `--yes`, `--verbose`, `--quiet`, `--debug`; the Go CLI environment fallback `REPLAN_ACTOR`; policy `default_actor`; parent-directory discovery of `.replan/project.yaml` (an empty `--project` means the current directory) |
-| Go CLI exit codes | `3`, `7`, `9`, `10`, `11`; helper-script exits are a separate contract below and do use `7` and `11` |
+| Go CLI exit codes | `7`, `9`, `10`, `11`; helper-script exits are a separate contract below and do use `7` and `11` |
 | `validate` | `--warnings-as-errors`, `--scope`; the binary has `--strict` |
 | `workload` | `--from`, `--to`, `--status-date`, `--task`, `--include-scenarios` (GAP-011) |
 | `report` | `workload`, `tracking`, `warnings`, `scenario`, `proposals`; `report weekly --output` |
@@ -32,7 +32,7 @@ Specified here and not implemented:
 | `proposal` | `create`, `supersede` |
 | `audit` | `show` |
 | `actual` | the generic `add` alias |
-| `import` | `github`, `gitlab`, `csv` |
+| `import` | `gitlab`, `csv` |
 | Source write-back | the `writeback` command family; see that section |
 
 For `import openproject`, `REPLAN_OPENPROJECT_TIMEOUT_SECONDS` supplies the
@@ -791,8 +791,8 @@ the private file are not layered in this slice.
 A requested missing or malformed file is a settings/usage failure (exit 8),
 never a fallback to committed ids. Every canonical-writing command refuses an
 active layer, including dry-run, with `bindings_layer_read_only` and exit 8;
-so do `import openproject` without `--dry-run` (its snapshot) and
-`tracking suggest --write-candidates`. Underneath, the layered store refuses
+so do `import openproject` and `import github` without `--dry-run` (their
+snapshots) and `tracking suggest --write-candidates`. Underneath, the layered store refuses
 every project write, so a writer missed here fails instead of persisting
 private ids. `report dashboard`, `report weekly --write`, `taskjuggler run`
 and the `export` commands' `--output`/`--manifest` files refuse a destination

@@ -6,7 +6,7 @@ Status: initial design guardrail.
 
 ## What the local CLI enforces today
 
-Checked against the code on 2026-10-30. The CLI runs with the rights of the
+Checked against the code on 2026-12-02. The CLI runs with the rights of the
 operating-system user who starts it and reads and writes the project files
 directly. It does not authenticate anyone:
 
@@ -29,10 +29,15 @@ directly. It does not authenticate anyone:
   application to a draft scenario; project status-date changes and migration;
   initialization, resources and capacities.
 - `trust_level` is still descriptive and is not enforced.
-- What the CLI does enforce for everyone: nothing is written without
-  `--apply` (or `REPLAN_APPLY=1`), every write validates the whole would-be
-  project first, writes to one project are serialized, and the audit log is
-  append-only and verifiable with `replan audit verify`.
+- What the CLI does enforce for everyone: a canonical write requires
+  `--apply` (or `REPLAN_APPLY=1`), and an explicit `--dry-run` stays a
+  preview. `import openproject` and `import github` are the exception:
+  omitting `--dry-run` writes a staged snapshot under `imports/` and does not
+  change canonical state. Every canonical write validates the whole would-be
+  project first, and writes to one project are serialized. Those writes append
+  audit records. `replan audit verify` checks that each record has an id, an
+  actor and an operation. A replaced audit file that still has those fields
+  verifies as valid; verify is not a hash chain.
 
 The actor-kind check stops an agent from approving under its own actor id. It
 does not stop a caller from naming a human actor, editing policy, or editing

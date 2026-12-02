@@ -4,8 +4,10 @@ Date: 2026-10-28
 
 Status: runbook. Tagging, publishing and repository administration are done
 by the operator, or by an agent on the operator's explicit instruction. The
-release archives are built locally from the tagged commit; GitHub Actions runs
-the CI checks on the public repository but does not build releases.
+operator builds the release archives locally from the tagged commit and
+uploads them. Pushing the tag also starts the Release build workflow, which
+builds the same archives, compares them with a published release and attests
+provenance. See "The CI build and its provenance" below.
 
 Related task: `task.self.add-version-command-and-release-build`.
 
