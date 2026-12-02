@@ -333,3 +333,27 @@ evidence:
     targets:
       - kind: project
         id: project.replan-self
+  - id: evidence.self.start-write-lock-flag-value
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T15:20:53+07:00"
+    confidence: observed
+    summary: The maintainer asked to fix the write lock. A text value spelled --dry-run will be kept as a value, so the command still takes the project lock.
+    targets:
+      - kind: task
+        id: task.self.write-lock-flag-value
+  - id: evidence.self.write-lock-flag-value-ready
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T15:22:09+07:00"
+    confidence: observed
+    summary: Verified the write lock. A value spelled --dry-run no longer skips the lock, and an explicit --dry-run still wins over REPLAN_APPLY. The held-lock test refuses the write. go test ./... and go vet passed.
+    targets:
+      - kind: task
+        id: task.self.write-lock-flag-value
