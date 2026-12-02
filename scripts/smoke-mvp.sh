@@ -78,7 +78,7 @@ make_self_tracking_suggest_stale() {
   rm -f "$project"/proposals/open/proposal.tracking.resource_demand-tracking-suggest-*.yaml
   rm -f "$project"/proposals/accepted/proposal.tracking.resource_demand-tracking-suggest-*.yaml
   rm -f "$project"/proposals/rejected/proposal.tracking.resource_demand-tracking-suggest-*.yaml
-  perl -0pi -e 's/(id: resource_demand\.tracking-suggest\.maintainer\n    task_ref:\n      kind: task\n      id: task\.self\.add-tracking-suggest-command\n    resource_ref:\n      kind: resource\n      id: resource\.human\.maintainer\n    resource_class: human\n    role: implementer\n    unit: hours\n    planned_amount: 3\n)(    criticality: required)/$1    remaining_amount: 3\n$2/' "$project/canonical/resource_demands.yaml"
+  perl -0pi -e 's/(id: resource_demand\.tracking-suggest\.maintainer\n    task_ref:\n      kind: task\n      id: task\.self\.add-tracking-suggest-command\n    resource_ref:\n      kind: resource\n      id: resource\.human\.maintainer\n    resource_class: human\n    role: implementer\n    unit: hours\n    planned_amount: 3\n    criticality: required\n    status: )consumed/$1active\n    remaining_amount: 3/' "$project/canonical/resource_demands.yaml"
 }
 
 run_json_ok() {

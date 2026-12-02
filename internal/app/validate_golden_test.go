@@ -71,6 +71,7 @@ func everyDiagnosticWorkspace() domain.Workspace {
 				Timing: domain.Timing{EarliestStart: "2026-11-10", LatestFinish: "2026-11-01"}},
 			{ID: "demand.bad-timing", TaskRef: ref("task", "task.d"), ResourceRef: ref("resource", "resource.ok"), ResourceClass: "human", Unit: "hours", PlannedAmount: 1,
 				Timing: domain.Timing{EarliestStart: "soon", LatestFinish: "later"}},
+			{ID: "demand.consumed-remaining", TaskRef: ref("task", "task.a"), ResourceRef: ref("resource", "resource.ok"), ResourceClass: "human", Unit: "hours", Status: "consumed", PlannedAmount: 1, RemainingAmount: domain.Amount(1)},
 		},
 		Dependencies: []domain.Dependency{
 			{ID: "dependency.bad", Type: "sideways", Status: "maybe", Criticality: "kinda", OwnerRef: ref("actor", "actor.missing"), ExpectedResolutionDate: "next week",

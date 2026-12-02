@@ -150,6 +150,33 @@ func TestValidateSchedulingRules(t *testing.T) {
 	}
 }
 
+func TestValidateRejectsConsumedDemandWithRemaining(t *testing.T) {
+	base := func(status string, remaining *float64) domain.Workspace {
+		return domain.Workspace{
+			Project: domain.Project{ID: "project.test", Name: "Test", Timezone: "UTC"},
+			Tasks:   []domain.Task{{ID: "task.test", Title: "Test", TrackingStatus: "accepted"}},
+			ResourceDemands: []domain.ResourceDemand{{
+				ID: "demand.test", TaskRef: domain.Ref{Kind: "task", ID: "task.test"},
+				ResourceClass: "human", Unit: "hours", Status: status, RemainingAmount: remaining,
+			}},
+		}
+	}
+	rejected, err := app.NewValidateService(stubLoader{ws: base("consumed", domain.Amount(1.5))}).Validate(context.Background(), app.ValidateRequest{})
+	if !errors.Is(err, app.ErrValidationFailed) || !hasDiagnostic(rejected.Errors, "consumed_demand_has_remaining") {
+		t.Fatalf("Validate error = %v, errors = %#v", err, rejected.Errors)
+	}
+	for _, ws := range []domain.Workspace{
+		base("consumed", domain.Amount(0)),
+		base("consumed", nil),
+		base("cancelled", domain.Amount(1.5)),
+	} {
+		result, err := app.NewValidateService(stubLoader{ws: ws}).Validate(context.Background(), app.ValidateRequest{})
+		if err != nil || hasDiagnostic(result.Errors, "consumed_demand_has_remaining") {
+			t.Fatalf("status %s remaining %v: error = %v, errors = %#v", ws.ResourceDemands[0].Status, ws.ResourceDemands[0].RemainingAmount, err, result.Errors)
+		}
+	}
+}
+
 func TestValidateAllowsUnlevelledHourUnits(t *testing.T) {
 	falseValue := false
 	for _, unit := range []string{"hours", "hour", "h", "agent_hours", "minutes"} {

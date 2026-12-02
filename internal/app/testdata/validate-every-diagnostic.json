@@ -112,6 +112,15 @@
       }
     },
     {
+      "code": "demand_not_listed_by_task",
+      "message": "resource demand demand.consumed-remaining points to task task.a, but the task does not list it",
+      "severity": "warning",
+      "target": {
+        "kind": "resource_demand",
+        "id": "demand.consumed-remaining"
+      }
+    },
+    {
       "code": "task_lists_demand_of_other_task",
       "message": "task task.c lists resource demand demand.b, which points to task task.missing",
       "severity": "warning",
@@ -699,6 +708,15 @@
       "target": {
         "kind": "resource_demand",
         "id": "demand.c"
+      }
+    },
+    {
+      "code": "consumed_demand_has_remaining",
+      "message": "consumed resource demand must have a zero remaining amount",
+      "severity": "error",
+      "target": {
+        "kind": "resource_demand",
+        "id": "demand.consumed-remaining"
       }
     },
     {

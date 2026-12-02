@@ -340,6 +340,11 @@ func (v *workspaceValidator) resourceDemand(demand domain.ResourceDemand) {
 	if demand.Status != "" && !domain.ValidResourceDemandStatus(demand.Status) {
 		v.errorf("invalid_resource_demand_status", kind, demand.ID, "invalid resource demand status %q", demand.Status)
 	}
+	// Consumed means nothing is left. An omitted remainder already reads as
+	// zero. A recorded positive remainder still counts as load.
+	if demand.Status == "consumed" && demand.HasRemaining() && demand.Remaining() != 0 {
+		v.errorf("consumed_demand_has_remaining", kind, demand.ID, "consumed resource demand must have a zero remaining amount")
+	}
 	if demand.Unit == "" {
 		v.errorf("missing_unit", kind, demand.ID, "resource demand unit is required")
 	}
