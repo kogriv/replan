@@ -9422,7 +9422,7 @@ tasks:
     title: Count subagent transcripts in the session helper
     description: 'Found on 2026-11-23 while booking the audit review: Claude Code writes subagent transcripts under <session>/subagents/agent-*.jsonl with the parent''s sessionId; passed to scripts/agent-session-consumption.sh together with the parent transcript they add nothing (0.26 h with or without them), while each measured alone gave 0.11-0.17 h, so parallel subagent time is lost. Treat each subagent transcript as its own session (by agentId or file) and report parallel time the way parallel sessions are reported, optionally discover subagent files next to a given transcript, keep the existing results for transcripts without subagents, and test with a synthetic parent and two overlapping subagents.'
     type: implementation
-    tracking_status: not_started
+    tracking_status: review_ready
     planned_start: "2026-12-02"
     planned_finish: "2026-12-02"
     assignee_hint:

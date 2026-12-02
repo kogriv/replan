@@ -271,3 +271,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.calibration-backtest
+  - id: evidence.self.start-session-helper-subagent-transcripts
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T12:49:43+07:00"
+    confidence: observed
+    summary: The maintainer asked to count subagent transcripts in the session helper. Each subagent file will be its own session, and a parent transcript will also pick up the subagents beside it.
+    targets:
+      - kind: task
+        id: task.self.session-helper-subagent-transcripts
+  - id: evidence.self.session-helper-subagent-transcripts-ready
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T12:52:50+07:00"
+    confidence: observed
+    summary: Verified the session helper. Each subagent file is its own session, named by agentId or by the file, and a parent transcript also picks up sibling subagents/agent-*.jsonl. Overlap is reported as parallel time. Transcripts without subagents keep the previous hours. The session helper tests, go test ./... and go vet passed.
+    targets:
+      - kind: task
+        id: task.self.session-helper-subagent-transcripts
