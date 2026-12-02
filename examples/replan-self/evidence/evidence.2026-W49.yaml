@@ -110,3 +110,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.output-guard-resolves-symlinks
+  - id: evidence.self.accept-output-guard-resolves-symlinks
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-02T10:19:51+07:00"
+    confidence: observed
+    summary: 'Maintainer accepted the output-path symlink guard. Review took 8 minutes. CI overrun of 12 billable minutes against a plan of 10 is confirmed. CI measured from GitHub Actions runs 46799959888: 12 billable minutes. Review time stated by actor.human.maintainer: 8 minutes. CI measured from GitHub Actions runs 46799959888: 12 billable minutes. Review time stated by actor.human.maintainer: 8 minutes.'
+    targets:
+      - kind: task
+        id: task.self.output-guard-resolves-symlinks

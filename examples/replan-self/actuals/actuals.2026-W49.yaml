@@ -203,3 +203,47 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.accept-openproject-paging
+  - id: actual.self-output-guard-resolves-symlinks.ci-github-actions.20261202T1019510700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.output-guard-resolves-symlinks
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.output-guard-resolves-symlinks.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 12
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-02T10:19:51+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-output-guard-resolves-symlinks
+  - id: actual.self-output-guard-resolves-symlinks.human-maintainer.20261202T1019510700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.output-guard-resolves-symlinks
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.output-guard-resolves-symlinks.maintainer
+    resource_ref:
+      kind: resource
+      id: resource.human.maintainer
+    amount: 0.13
+    unit: hours
+    measurement: stated
+    occurred_at: "2026-12-02T10:19:51+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-output-guard-resolves-symlinks
