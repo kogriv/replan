@@ -1450,10 +1450,12 @@ The smoke covers:
 
 CI:
 
-- GitHub Actions `Go` job runs `go test ./...`;
+- GitHub Actions `Go` job runs `go test -race ./...`, a Windows compile and
+  vet, and `govulncheck`;
 - GitHub Actions `Go` job runs `./scripts/smoke-mvp.sh`;
-- TaskJuggler remains covered by its separate CI job because it requires Ruby
-  and pinned TaskJuggler installation.
+- TaskJuggler remains covered by its separate CI job, which also runs the Go
+  tests that need `tj3`, because it requires Ruby and pinned TaskJuggler
+  installation.
 
 This smoke does not mutate committed fixtures and does not require network
 access, daemon, server, web UI or TaskJuggler runtime.

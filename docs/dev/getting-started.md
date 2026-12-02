@@ -54,6 +54,12 @@ The lint baseline is clean, so the full local run must report zero issues.
 The CI lint job reports only findings newer than the previous commit or the
 pull-request merge base.
 
+CI (`.github/workflows/ci.yml`) uses Go 1.26.11. The Go job runs
+`go test -race ./...`, compiles and vets for Windows, and runs `govulncheck`.
+The TaskJuggler job runs the tests whose names end in `WhenTJ3Available`
+after installing tj3. The release workflow runs `go test ./...` on Go 1.24.1
+before it builds the archives.
+
 Validate the example project:
 
 ```bash

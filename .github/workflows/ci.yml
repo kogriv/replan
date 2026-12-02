@@ -1,5 +1,9 @@
 name: CI
 
+# These jobs use Go 1.26.11. go.mod still says 1.24 so the release workflow can
+# keep building archives with Go 1.24.1. govulncheck scans the toolchain
+# installed here, not the release builder.
+
 on:
   push:
     branches:
@@ -20,13 +24,31 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: "1.26.11"
 
+      # -race is the test run. A second plain pass would bill the suite twice.
       - name: Test
-        run: go test ./...
+        run: go test -race ./...
 
       - name: MVP smoke
         run: ./scripts/smoke-mvp.sh
+
+      # Cross-compilation only. The binaries are not executed on this runner.
+      - name: Windows build, vet and test compile
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          go build -o "$RUNNER_TEMP/replan.exe" ./cmd/replan
+          go vet ./...
+          go list ./... | while IFS= read -r pkg; do
+            go test -c -o "$RUNNER_TEMP/windows-test.exe" "$pkg"
+          done
+
+      - name: Vulnerability check
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
   lint:
     name: Lint
@@ -40,7 +62,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: "1.26.11"
 
       # The full local run is clean (docs/dev/lint-baseline-2026-09-24.md).
       # This step fails only findings new since the previous commit on a push,
@@ -66,7 +88,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: "1.26.11"
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -95,7 +117,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: "1.26.11"
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
@@ -104,6 +126,22 @@ jobs:
 
       - name: Install TaskJuggler
         run: gem install taskjuggler -v 3.8.4 --no-document
+
+      # These tests skip on the Go job, where tj3 is not installed.
+      - name: Run the Go tests that need tj3
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v tj3
+          go test ./cmd/replan -count=1 -timeout 20m -run 'WhenTJ3Available$' -v | tee "$RUNNER_TEMP/tj3-tests.txt"
+          if grep -q '^--- SKIP:' "$RUNNER_TEMP/tj3-tests.txt"; then
+            echo "TaskJuggler tests skipped; tj3 must be on PATH"
+            exit 1
+          fi
+          if ! grep -q '^--- PASS:' "$RUNNER_TEMP/tj3-tests.txt"; then
+            echo "no TaskJuggler tests ran"
+            exit 1
+          fi
 
       - name: Validate generated TaskJuggler artifact
         run: ./scripts/validate-taskjuggler.sh

@@ -1,6 +1,7 @@
 name: Release build
 
-# Builds the release archives from a tag with scripts/build-release.sh, checks
+# Runs the tests, then builds the release archives from a tag with
+# scripts/build-release.sh, checks
 # them against the published release's SHA256SUMS when there is one, and, for
 # a pushed tag, records a build provenance attestation for every archive and
 # for SHA256SUMS (docs/dev/release-process.md). A manual run rebuilds a tag
@@ -32,6 +33,10 @@ jobs:
       contents: read
       id-token: write
       attestations: write
+    env:
+      # Stay on the Go release installed above. A newer go.mod must not
+      # change the archive bytes by downloading another toolchain.
+      GOTOOLCHAIN: local
     steps:
       - name: Checkout the tag
         uses: actions/checkout@v4
@@ -46,6 +51,9 @@ jobs:
         with:
           go-version: "1.24.1"
           cache: false
+
+      - name: Test
+        run: go test ./...
 
       - name: Build the archives
         run: REPLAN_RELEASE_DIR="$RUNNER_TEMP/release" scripts/build-release.sh | tee "$RUNNER_TEMP/build.json"

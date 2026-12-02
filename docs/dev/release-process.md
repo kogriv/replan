@@ -93,10 +93,13 @@ the release.
 ## The CI build and its provenance
 
 Pushing the tag also starts the `Release build` workflow
-(`.github/workflows/release.yml`). It builds the same six archives from the
-tag with `scripts/build-release.sh` on Go 1.24.1, the Go release that built
-the published archives (archives are byte-identical only with the same Go;
-change the workflow and this line together), and records a build provenance
+(`.github/workflows/release.yml`). It runs `go test ./...` and then builds the
+same six archives from the tag with `scripts/build-release.sh` on Go 1.24.1,
+the Go release that built the published archives (archives are byte-identical
+only with the same Go; change the workflow and this line together). The job
+sets `GOTOOLCHAIN=local`, so it does not download a newer toolchain. The CI
+test job uses Go 1.26.11 and is what `govulncheck` scans. The workflow records
+a build provenance
 attestation for every archive and for `SHA256SUMS`. When the release already
 exists, the workflow compares its `SHA256SUMS` with the release's and fails on
 any difference; otherwise compare them yourself before creating the release:

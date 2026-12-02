@@ -2,8 +2,8 @@
 
 Date: 2026-07-24, last updated 2026-12-02
 
-Status: active gap register. Entries through GAP-032 are closed. GAP-033
-through GAP-035 are the open findings from the 2026-11-23 audit review that
+Status: active gap register. Entries through GAP-033 are closed. GAP-034
+and GAP-035 are the open findings from the 2026-11-23 audit review that
 still have a task. Findings from that review that already have an accepted
 task are not repeated here.
 
@@ -1160,30 +1160,18 @@ with it.
 
 ### GAP-033: CI does not run the race detector, a Windows compile, govulncheck, or tests before a release build
 
-Status: open. Confirmed in the review of the 2026-11-23 audits
-([`../audit/replan-audit-review-2026-11-23.md`](../audit/replan-audit-review-2026-11-23.md),
-finding M9). The documentation that said CI was paused is corrected by
-`task.self.docs-in-step-with-binary`; the missing checks themselves are this
-gap.
+Status: closed on 2026-12-02 (`task.self.ci-hardening`).
 
-Location:
-
-- `.github/workflows/ci.yml`: the Go job runs `go test ./...` with no `-race`
-  and no `GOOS=windows` compile; there is no `govulncheck` step. TaskJuggler
-  tests that need `tj3` run only in the TaskJuggler job, so they skip on the
-  Go job;
-- `.github/workflows/release.yml`: the Release build job runs
-  `scripts/build-release.sh` and does not run tests.
-
-Observed impact: a race, a Windows compile failure, or a known vulnerability
-can reach `main`. A tag can build archives from a commit whose tests were not
-run in that workflow. The local full lint run is already clean, and a Windows
-build, vet and test compile were checked by hand during the audit; CI does
-not repeat them.
-
-Suggested resolution: add `go test -race` on the Go job, run the TaskJuggler
-tests where `tj3` is installed, add a Windows compile check and `govulncheck`,
-and run the tests before the release build. Keep the added minutes measured.
+Resolution: `.github/workflows/ci.yml` uses Go 1.26.11. The Go job runs
+`go test -race ./...` as its only test pass, then compiles, vets and
+test-compiles for `GOOS=windows` with `CGO_ENABLED=0`, then runs
+`govulncheck` at `golang.org/x/vuln` v1.10.0. The TaskJuggler job installs
+tj3 3.8.4 and runs the fifteen `WhenTJ3Available` tests, and fails if any of
+them skip. `.github/workflows/release.yml` runs `go test ./...` on Go 1.24.1
+before `scripts/build-release.sh`, with `GOTOOLCHAIN=local` so that build
+does not download a newer toolchain. `govulncheck` scans the CI toolchain.
+The release archives stay on Go 1.24.1 so a rebuild matches the published
+checksums.
 
 Backlog: `task.self.ci-hardening`.
 
