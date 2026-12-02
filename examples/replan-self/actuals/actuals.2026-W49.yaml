@@ -291,3 +291,47 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.accept-dashboard-speed
+  - id: actual.self-docs-in-step-with-binary.ci-github-actions.20261202T1117360700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.docs-in-step-with-binary
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.docs-in-step-with-binary.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 13
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-02T11:17:36+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-docs-in-step-with-binary
+  - id: actual.self-docs-in-step-with-binary.human-maintainer.20261202T1117360700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.docs-in-step-with-binary
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.docs-in-step-with-binary.maintainer
+    resource_ref:
+      kind: resource
+      id: resource.human.maintainer
+    amount: 0.08
+    unit: hours
+    measurement: stated
+    occurred_at: "2026-12-02T11:17:36+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-docs-in-step-with-binary

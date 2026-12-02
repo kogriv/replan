@@ -184,3 +184,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.docs-in-step-with-binary
+  - id: evidence.self.accept-docs-in-step-with-binary
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-02T11:17:36+07:00"
+    confidence: observed
+    summary: 'Maintainer accepted the documentation alignment. Review took 5 minutes. CI overrun of 13 billable minutes against a plan of 10 is confirmed. CI measured from GitHub Actions runs 46807920964: 13 billable minutes. Review time stated by actor.human.maintainer: 5 minutes.'
+    targets:
+      - kind: task
+        id: task.self.docs-in-step-with-binary
