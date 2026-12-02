@@ -1,0 +1,92 @@
+actuals:
+  - id: actual.self-pool-member-shared-capacity.ci-github-actions.20261201T2030300700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.pool-member-shared-capacity
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.pool-member-shared-capacity.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 15
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-01T20:30:30+07:00"
+    status_date: "2026-12-01"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-pool-member-shared-capacity
+  - id: actual.self-pool-member-shared-capacity.human-maintainer.20261201T2030300700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.pool-member-shared-capacity
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.pool-member-shared-capacity.maintainer
+    resource_ref:
+      kind: resource
+      id: resource.human.maintainer
+    amount: 0.17
+    unit: hours
+    measurement: stated
+    occurred_at: "2026-12-01T20:30:30+07:00"
+    status_date: "2026-12-01"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-pool-member-shared-capacity
+  - id: actual.self-pool-member-shared-capacity.ci-github-actions.20261201T2033450700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.pool-member-shared-capacity
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.pool-member-shared-capacity.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 15
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-01T20:33:45+07:00"
+    status_date: "2026-12-01"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-pool-member-shared-capacity
+  - id: actual.actual-self-pool-member-shared-capacity-ci-github-actions-20261201t2033450700-work-consumed.correction.20261201T2040000700
+    type: correction
+    corrects_ref:
+      kind: actual
+      id: actual.self-pool-member-shared-capacity.ci-github-actions.20261201T2033450700.work-consumed
+    corrected_amount: 0
+    task_ref:
+      kind: task
+      id: task.self.pool-member-shared-capacity
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.pool-member-shared-capacity.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    unit: ci_minutes
+    occurred_at: "2026-12-01T20:40:00+07:00"
+    status_date: "2026-12-01"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-pool-member-shared-capacity
+    reason: Duplicate CI booking from a resume that minted a new timestamp after the disk filled. The measured 15 minutes remain on the 20:30:30 actual.

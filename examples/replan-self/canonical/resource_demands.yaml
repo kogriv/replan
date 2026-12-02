@@ -19238,7 +19238,7 @@ resource_demands:
     planned_amount: 0.6
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.pool-member-shared-capacity.agent
     task_ref:
       kind: task
@@ -19252,7 +19252,7 @@ resource_demands:
     planned_amount: 0.2
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.pool-member-shared-capacity.maintainer
     task_ref:
       kind: task
@@ -19264,9 +19264,9 @@ resource_demands:
     role: maintainer
     unit: hours
     planned_amount: 0.25
-    remaining_amount: 0.25
+    remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.pool-member-shared-capacity.local-dev
     task_ref:
       kind: task
@@ -19280,7 +19280,7 @@ resource_demands:
     planned_amount: 1
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.pool-member-shared-capacity.ci
     task_ref:
       kind: task
@@ -19292,9 +19292,20 @@ resource_demands:
     role: ci_runtime
     unit: ci_minutes
     planned_amount: 10
-    remaining_amount: 10
+    remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
+    overrun_review:
+      acknowledged_forecast: 15
+      unit: ci_minutes
+      reason: 'Maintainer confirmed the CI overrun: 15 billable minutes against a plan of 10.'
+      reviewed_by:
+        kind: actor
+        id: actor.human.maintainer
+      reviewed_at: "2026-12-01T20:45:00+07:00"
+      evidence_refs:
+        - kind: evidence
+          id: evidence.self.accept-pool-member-shared-capacity
   - id: resource_demand.actual-fallback-per-demand.codex
     task_ref:
       kind: task

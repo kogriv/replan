@@ -1,0 +1,38 @@
+evidence:
+  - id: evidence.self.accept-pool-member-shared-capacity
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-01T20:30:30+07:00"
+    confidence: observed
+    summary: 'Maintainer accepted the shared-capacity diagnostic. Review took 10 minutes. CI overrun of 15 billable minutes against a plan of 10 is confirmed. CI measured from GitHub Actions runs 45377934740: 15 billable minutes. Review time stated by actor.human.maintainer: 10 minutes.'
+    targets:
+      - kind: task
+        id: task.self.pool-member-shared-capacity
+  - id: evidence.self.start-actual-fallback-per-demand
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-01T21:23:03+07:00"
+    confidence: observed
+    summary: The maintainer approved starting the actual-amount fallback fix. A dated actual anywhere in a demand's history will keep weekly actuals on the records alone.
+    targets:
+      - kind: task
+        id: task.self.actual-fallback-per-demand
+  - id: evidence.self.actual-fallback-per-demand-ready
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T08:04:26+07:00"
+    confidence: observed
+    summary: Verified the actual-amount fallback with the full Go test suite and go vet. A dated consumption record anywhere in a demand history keeps weekly actuals on the records. Without records, actual_amount stays undated. CI and maintainer acceptance are tracked separately.
+    targets:
+      - kind: task
+        id: task.self.actual-fallback-per-demand
