@@ -36,3 +36,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.actual-fallback-per-demand
+  - id: evidence.self.accept-actual-fallback-per-demand
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-02T08:22:34+07:00"
+    confidence: observed
+    summary: 'Maintainer accepted the actual-amount fallback. Review took 10 minutes. CI overrun of 14 billable minutes against a plan of 10 is confirmed. CI measured from GitHub Actions runs 46784333147: 14 billable minutes. Review time stated by actor.human.maintainer: 10 minutes.'
+    targets:
+      - kind: task
+        id: task.self.actual-fallback-per-demand

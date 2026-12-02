@@ -90,3 +90,47 @@ actuals:
       - kind: evidence
         id: evidence.self.accept-pool-member-shared-capacity
     reason: Duplicate CI booking from a resume that minted a new timestamp after the disk filled. The measured 15 minutes remain on the 20:30:30 actual.
+  - id: actual.self-actual-fallback-per-demand.ci-github-actions.20261202T0822340700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.actual-fallback-per-demand
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.actual-fallback-per-demand.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 14
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-02T08:22:34+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-actual-fallback-per-demand
+  - id: actual.self-actual-fallback-per-demand.human-maintainer.20261202T0822340700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.actual-fallback-per-demand
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.actual-fallback-per-demand.maintainer
+    resource_ref:
+      kind: resource
+      id: resource.human.maintainer
+    amount: 0.17
+    unit: hours
+    measurement: stated
+    occurred_at: "2026-12-02T08:22:34+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-actual-fallback-per-demand

@@ -9095,8 +9095,8 @@
         },
         "estimatedTime": "PT0.2H",
         "spentTime": "PT0H",
-        "startDate": "2026-11-27",
-        "dueDate": "2026-11-27",
+        "startDate": "2026-12-01",
+        "dueDate": "2026-12-02",
         "_links": {
           "self": {
             "href": "/api/v3/work_packages/2414"
