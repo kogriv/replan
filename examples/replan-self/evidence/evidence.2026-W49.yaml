@@ -49,3 +49,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.actual-fallback-per-demand
+  - id: evidence.self.start-openproject-paging
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T09:05:55+07:00"
+    confidence: observed
+    summary: The maintainer approved starting the OpenProject paging fix. Pages advance by the items actually read and stop on an empty or repeated page.
+    targets:
+      - kind: task
+        id: task.self.openproject-paging
+  - id: evidence.self.openproject-paging-ready
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T09:12:50+07:00"
+    confidence: observed
+    summary: Verified OpenProject paging with the full Go test suite and go vet. Relations, time entries and work packages advance by the items a page actually returned and stop on an empty page, a fully repeated page, or a stated positive total. A missing total does not stop the walk. CI and maintainer acceptance are tracked separately.
+    targets:
+      - kind: task
+        id: task.self.openproject-paging
