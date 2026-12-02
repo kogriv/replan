@@ -123,3 +123,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.output-guard-resolves-symlinks
+  - id: evidence.self.start-dashboard-speed
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T10:26:49+07:00"
+    confidence: observed
+    summary: The maintainer approved starting the dashboard speed fix. Status audits will be indexed by task once per run so the dashboard stops rescanning the audit for every task.
+    targets:
+      - kind: task
+        id: task.self.dashboard-speed
+  - id: evidence.self.dashboard-speed-ready
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T10:38:04+07:00"
+    confidence: observed
+    summary: Verified the dashboard speed fix with the full Go test suite and go vet. Status audits and effective actuals are built once per calibration and once per schedule pass, so the self-plan dashboard no longer rescans them for every task. Dashboard JSON matches the previous output aside from generated timestamps. Wall time went from 29.5 seconds to 8.6 seconds. BenchmarkDashboardSelfPlan measures 9.7 seconds per operation.
+    targets:
+      - kind: task
+        id: task.self.dashboard-speed
