@@ -234,3 +234,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.ci-hardening
+  - id: evidence.self.start-calibration-backtest
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T12:02:16+07:00"
+    confidence: observed
+    summary: The maintainer accepted the CI hardening and asked to continue with the calibration backtest. The command will score, at each cut, the raw baseline against the factor calibrated only on tasks finished before that cut.
+    targets:
+      - kind: task
+        id: task.self.calibration-backtest
+  - id: evidence.self.calibration-backtest-ready
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T12:08:46+07:00"
+    confidence: observed
+    summary: Verified the calibration backtest. estimate backtest scores each next week with a median factor trained only on tasks finished before the cut, and only on consumption dated before the cut. The unit test locks that a later actual cannot move the factor. go test ./... and go vet passed. On the self plan the mean absolute error fell in every scored week.
+    targets:
+      - kind: task
+        id: task.self.calibration-backtest
