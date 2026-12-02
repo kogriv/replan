@@ -141,20 +141,48 @@ func defaultCommandFormat(args []string) string {
 	}
 }
 
+// scannerBoolFlags are the switches this pre-parse inventory reads as
+// booleans. Every other flag keeps its following argument as a value, even
+// when that value is itself spelled like --dry-run. Otherwise
+// `evidence add --summary --dry-run --apply` looks like a preview and skips
+// the write lock while the real parser still writes.
+var scannerBoolFlags = map[string]bool{
+	"dry-run": true, "apply": true, "write": true,
+	"write-candidates": true, "write-candidate": true,
+}
+
+// advanceFlag returns the index of this flag when it carries its value inline
+// or is a boolean. For a valued flag it returns the index of that value, so
+// the caller's loop step lands on the next flag.
+func advanceFlag(args []string, i int) int {
+	name, inline := flagName(args[i])
+	if inline || scannerBoolFlags[name] || i+1 >= len(args) {
+		return i
+	}
+	return i + 1
+}
+
 func flagBool(args []string, fallback bool, name string) bool {
 	value := fallback
-	prefixes := []string{"--" + name, "-" + name}
-	for _, arg := range args {
-		for _, prefix := range prefixes {
-			switch {
-			case arg == prefix:
-				value = true
-			case strings.HasPrefix(arg, prefix+"="):
-				if parsed, err := strconv.ParseBool(strings.TrimPrefix(arg, prefix+"=")); err == nil {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" || !strings.HasPrefix(arg, "-") || arg == "-" {
+			if arg == "--" {
+				break
+			}
+			continue
+		}
+		got, inline := flagName(arg)
+		if got == name && scannerBoolFlags[name] {
+			if inline {
+				if parsed, err := strconv.ParseBool(arg[strings.IndexByte(arg, '=')+1:]); err == nil {
 					value = parsed
 				}
+			} else {
+				value = true
 			}
 		}
+		i = advanceFlag(args, i)
 	}
 	return value
 }
@@ -169,16 +197,28 @@ func flagString(args []string, fallback string, names ...string) string {
 func flagStringSet(args []string, names ...string) (string, bool) {
 	value := ""
 	set := false
+	wanted := map[string]bool{}
+	for _, name := range names {
+		wanted[name] = true
+	}
 	for i := 0; i < len(args); i++ {
-		for _, name := range names {
-			for _, prefix := range []string{"--" + name, "-" + name} {
-				if args[i] == prefix && i+1 < len(args) {
-					value, set = args[i+1], true
-				} else if strings.HasPrefix(args[i], prefix+"=") {
-					value, set = strings.TrimPrefix(args[i], prefix+"="), true
-				}
+		arg := args[i]
+		if arg == "--" || !strings.HasPrefix(arg, "-") || arg == "-" {
+			if arg == "--" {
+				break
+			}
+			continue
+		}
+		got, inline := flagName(arg)
+		if wanted[got] {
+			switch {
+			case inline:
+				value, set = arg[strings.IndexByte(arg, '=')+1:], true
+			case !scannerBoolFlags[got] && i+1 < len(args):
+				value, set = args[i+1], true
 			}
 		}
+		i = advanceFlag(args, i)
 	}
 	return value, set
 }

@@ -161,6 +161,49 @@ func TestDryRunDoesNotWaitForProjectWriteLock(t *testing.T) {
 	}
 }
 
+func TestDryRunTextStillTakesTheProjectWriteLock(t *testing.T) {
+	project := copyCmdProjectFixture(t)
+	held, err := acquireProjectWriteLock(project, time.Second)
+	if err != nil || held == nil {
+		t.Fatalf("acquire held lock: lock=%v err=%v", held, err)
+	}
+	defer held.close()
+	before := snapshotProjectFiles(t, project)
+	t.Setenv("REPLAN_LOCK_TIMEOUT_SECONDS", "0.1")
+
+	stdout, stderr := tempOutputFiles(t)
+	defer stdout.Close()
+	defer stderr.Close()
+	exit := run([]string{
+		"evidence", "add", "--project", project,
+		"--id", "evidence.dry-run-text", "--type", "test_result",
+		"--actor", "actor.human.operator", "--observed-at", "2026-10-30T12:00:00+07:00",
+		"--summary", "--dry-run", "--target", "task:task.op.1234",
+		"--apply", "--format", "json",
+	}, stdout, stderr)
+	if exit != exitConflict {
+		t.Fatalf("exit = %d, want %d; stdout=%s stderr=%s", exit, exitConflict, readFileString(t, stdout.Name()), readFileString(t, stderr.Name()))
+	}
+	env := readCLIEnvelope(t, stdout.Name())
+	if !hasDiagnosticCode(env.Errors, projectLockedCode) {
+		t.Fatalf("errors = %#v, want %s", env.Errors, projectLockedCode)
+	}
+	if after := snapshotProjectFiles(t, project); !reflect.DeepEqual(before, after) {
+		t.Fatalf("project changed while lock was held")
+	}
+}
+
+func TestApplyEnvStillWritesWhenDryRunIsOnlyText(t *testing.T) {
+	t.Setenv("REPLAN_APPLY", "1")
+	project := filepath.Join(string(os.PathSeparator), "tmp", "project")
+	if !projectWriteIntentForArgs([]string{"evidence", "add", "--project", project, "--summary", "--dry-run"}).write {
+		t.Fatal("a --dry-run summary suppressed REPLAN_APPLY")
+	}
+	if projectWriteIntentForArgs([]string{"evidence", "add", "--project", project, "--dry-run"}).write {
+		t.Fatal("an explicit --dry-run did not win over REPLAN_APPLY")
+	}
+}
+
 func TestProjectWriteIntentInventory(t *testing.T) {
 	project := filepath.Join(string(os.PathSeparator), "tmp", "project")
 	inside := filepath.Join(project, "exports", "result.json")
@@ -172,6 +215,9 @@ func TestProjectWriteIntentInventory(t *testing.T) {
 	}{
 		{"canonical apply", []string{"evidence", "add", "--project", project, "--apply"}, true},
 		{"canonical dry run", []string{"evidence", "add", "--project", project, "--dry-run"}, false},
+		{"dry-run text is still a write", []string{"evidence", "add", "--project", project, "--summary", "--dry-run", "--apply"}, true},
+		{"explicit dry-run wins over a later apply", []string{"evidence", "add", "--project", project, "--dry-run", "--apply"}, false},
+		{"inline dry-run false still writes", []string{"evidence", "add", "--project", project, "--dry-run=false", "--apply"}, true},
 		{"scenario accept apply", []string{"scenario", "accept", "scenario.test", "--project", project, "--apply"}, true},
 		{"scenario accept preview", []string{"scenario", "accept", "scenario.test", "--project", project, "--dry-run"}, false},
 		{"openproject snapshot", []string{"import", "openproject", "--project", project}, true},
