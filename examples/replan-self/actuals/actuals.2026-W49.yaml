@@ -379,3 +379,47 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.accept-ci-hardening
+  - id: actual.self-calibration-backtest.ci-github-actions.20261202T1218190700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.calibration-backtest
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.calibration-backtest.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 14
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-02T12:18:19+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-calibration-backtest
+  - id: actual.self-calibration-backtest.human-maintainer.20261202T1218190700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.calibration-backtest
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.calibration-backtest.maintainer
+    resource_ref:
+      kind: resource
+      id: resource.human.maintainer
+    amount: 0.1
+    unit: hours
+    measurement: stated
+    occurred_at: "2026-12-02T12:18:19+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-calibration-backtest

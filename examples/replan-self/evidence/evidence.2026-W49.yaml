@@ -258,3 +258,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.calibration-backtest
+  - id: evidence.self.accept-calibration-backtest
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-02T12:18:19+07:00"
+    confidence: observed
+    summary: 'Maintainer accepted the calibration backtest. Review took 6 minutes. CI overrun of 14 billable minutes against a plan of 10 is confirmed. CI measured from GitHub Actions runs 46814979888: 14 billable minutes. Review time stated by actor.human.maintainer: 6 minutes.'
+    targets:
+      - kind: task
+        id: task.self.calibration-backtest
