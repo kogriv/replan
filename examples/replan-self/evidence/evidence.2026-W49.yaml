@@ -197,3 +197,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.docs-in-step-with-binary
+  - id: evidence.self.start-ci-hardening
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T11:33:11+07:00"
+    confidence: observed
+    summary: The maintainer approved starting the CI hardening. The Go job will run tests with the race detector, the TaskJuggler job will run the tests that need tj3, and CI will compile for Windows, run govulncheck, and test before a release build.
+    targets:
+      - kind: task
+        id: task.self.ci-hardening
+  - id: evidence.self.ci-hardening-ready
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T11:43:41+07:00"
+    confidence: observed
+    summary: Verified the CI hardening. The Go job on Go 1.26.11 runs the tests with the race detector, then compiles and vets for Windows and runs govulncheck v1.10.0. The TaskJuggler job runs the fifteen tests that need tj3 and fails if they skip. The release workflow runs the tests on Go 1.24.1 before building archives and keeps that toolchain local. Local go test -race ./... and go vet passed, and govulncheck on Go 1.26.11 reported no vulnerabilities. GAP-033 is closed.
+    targets:
+      - kind: task
+        id: task.self.ci-hardening
