@@ -2074,6 +2074,7 @@ replan estimate calibrate --project -p --bindings --format --baseline --all-base
 replan estimate list --project -p --bindings --format
 replan estimate show --project -p --bindings --format
 replan estimate apply --project -p --bindings --format --calibration --scenario-id --actor --occurred-at --dry-run --apply
+replan estimate backtest --project -p --bindings --format --baseline --all-baselines --resource --unit --tag --since --include-review-ready --exclude --cut
 ```
 
 `calibrate` requires eight clean finished tasks, a verified estimate baseline
@@ -2140,6 +2141,24 @@ record uses `result.method: prior`, stores the citation in
 baselines. `--prior` cannot be combined with `--baseline`, `--all-baselines`,
 `--since`, `--include-review-ready`, `--by-size` or `--exclude`. A prior
 without a source is invalid.
+
+`estimate backtest` scores that factor out of sample. It does not write a
+calibration. With no `--cut`, it makes one cut on the Monday of each ISO week
+from the earliest eligible finish through the week of the latest. `--cut
+YYYY-MM-DD` repeats to supply strictly increasing dates instead; the last
+supplied cut's window stays open. A task is eligible when it would be a clean
+calibration observation and its derived actual finish is known. For a cut, the
+training sample is eligible tasks finished before that date, and each training
+actual counts only when its project date is before the cut. The factor is the
+median actual/baseline ratio, the same median `calibrate` seals. The next
+window is tasks finished on or after the cut and, except for an open last
+cut, before the next cut. The raw estimate is the baseline amount. The
+calibrated estimate is that amount times the factor, rounded like other
+estimate figures. Error is estimate minus actual, so a positive bias means
+the estimate is high. Mean and median absolute error, bias and total ratio
+(`sum of actuals / sum of estimates`) are reported for both. A cut with fewer
+than eight training tasks, or with an empty window, is listed and not scored.
+The pooled block scores every task once, in the window that held it.
 
 `estimate apply` creates one ordinary scenario linked by `calibration_ref`.
 It does not yet skip demands whose amount was set by a person after the calibration date because the current audit and demand history do not reliably identify that edit.

@@ -26,6 +26,8 @@ func runEstimate(args []string, stdout, stderr *os.File) int {
 		return runEstimateShow(args[1:], stdout, stderr)
 	case "apply":
 		return runEstimateApply(args[1:], stdout, stderr)
+	case "backtest":
+		return runEstimateBacktest(args[1:], stdout, stderr)
 	case "-h", "--help":
 		printUsage(stdout)
 		return exitSuccess
@@ -195,6 +197,81 @@ func runEstimateApply(args []string, stdout, stderr *os.File) int {
 		return exitSuccess
 	}
 	return printScenarioEnvelope(stdout, stderr, *format, env, err)
+}
+
+func runEstimateBacktest(args []string, stdout, stderr *os.File) int {
+	fs := newCLIFlagSet("estimate backtest")
+	projectPath := fs.String("project", ".", "path to RePlan project")
+	fs.StringVar(projectPath, "p", ".", "path to RePlan project")
+	format := fs.String("format", "json", "output format: json or markdown")
+	var baselines, resources, exclusions, cuts repeatedStringFlag
+	fs.Var(&baselines, "baseline", "repeatable source baseline id; required unless --all-baselines")
+	allBaselines := fs.Bool("all-baselines", false, "use every verified baseline with estimates")
+	fs.Var(&resources, "resource", "required repeatable resource id; multiple resources form one split group")
+	fs.Var(&exclusions, "exclude", "optional repeatable task-id=reason exclusion")
+	fs.Var(&cuts, "cut", "optional repeatable cut date (YYYY-MM-DD); the default is one ISO-week cut")
+	unit := fs.String("unit", "", "required calibration unit")
+	tag := fs.String("tag", "", "optional task tag scope")
+	since := fs.String("since", "", "optional earliest actual start date (YYYY-MM-DD)")
+	includeReviewReady := fs.Bool("include-review-ready", false, "include review-ready tasks in the clean sample")
+	lock, code, done := parsePlanningFlags(fs, args, stdout, stderr)
+	if done {
+		return code
+	}
+	defer lock.close()
+	*format = strings.ToLower(*format)
+	if *format != "json" && *format != "markdown" {
+		return printTaskFormatError("estimate backtest", *projectPath, stdout, stderr)
+	}
+	excluded, parseErr := parseCalibrationExclusions(exclusions)
+	if parseErr != nil {
+		fmt.Fprintln(stderr, parseErr)
+		return exitInvalidUsage
+	}
+	result, err := app.NewCalibrationService(newStore(*projectPath)).Backtest(context.Background(), app.CalibrationBacktestRequest{
+		BaselineIDs: baselines, AllBaselines: *allBaselines, ResourceIDs: resources, Unit: *unit, Tag: *tag,
+		Since: *since, IncludeReviewReady: *includeReviewReady, Exclusions: excluded, Cuts: cuts,
+	})
+	env := envelope{OK: err == nil && len(result.Errors) == 0, Command: "estimate backtest", ProjectPath: *projectPath, Result: result, Warnings: result.Warnings, Errors: result.Errors}
+	if *format == "markdown" && err == nil {
+		writeBacktestMarkdown(stdout, result)
+		return exitSuccess
+	}
+	return printScenarioEnvelope(stdout, stderr, *format, env, err)
+}
+
+func writeBacktestMarkdown(out *os.File, result app.CalibrationBacktestResult) {
+	fmt.Fprintf(out, "# Calibration backtest\n\n- Protocol: `%s`\n- Minimum sample: %d\n- Eligible tasks: %d\n- Unit: `%s`\n- Resources: `%s`\n", result.Protocol, result.MinimumSample, result.EligibleCount, result.Unit, strings.Join(result.Resources, "`, `"))
+	if result.Since != "" {
+		fmt.Fprintf(out, "- Since: %s\n", result.Since)
+	}
+	fmt.Fprintln(out, "\nFor each cut, the factor is the median actual/baseline ratio of clean tasks finished before the cut, counting only consumption dated before the cut. The next window holds tasks finished on or after the cut and before the next cut. A weekly series ends each window seven days later. The raw estimate is the baseline amount. The calibrated estimate is that amount times the factor. Error is estimate minus actual: a positive bias means the estimate is high.")
+	for _, window := range result.Windows {
+		fmt.Fprintf(out, "\n## Cut %s\n\n", window.Cut)
+		if window.State != "scored" {
+			fmt.Fprintf(out, "- Skipped: %s\n- Training tasks: %d\n", window.SkipReason, window.TrainingCount)
+			continue
+		}
+		until := window.Until
+		if until == "" {
+			until = "open"
+		}
+		tasks := "tasks"
+		if len(window.Tasks) == 1 {
+			tasks = "task"
+		}
+		fmt.Fprintf(out, "- Training: %d tasks, factor %.6g, total ratio %.6g\n- Window: until %s, %d %s\n", window.TrainingCount, window.Factor, window.TrainingTotalRatio, until, len(window.Tasks), tasks)
+		writeBacktestScore(out, "Raw", window.Raw)
+		writeBacktestScore(out, "Calibrated", window.Calibrated)
+	}
+	fmt.Fprintln(out, "\n## Pooled scored tasks")
+	fmt.Fprintf(out, "\n- Count: %d\n", result.Pooled.Count)
+	writeBacktestScore(out, "Raw", result.Pooled.Raw)
+	writeBacktestScore(out, "Calibrated", result.Pooled.Calibrated)
+}
+
+func writeBacktestScore(out *os.File, label string, score app.CalibrationBacktestScore) {
+	fmt.Fprintf(out, "- %s: mean absolute error %.6g, median absolute error %.6g, bias %.6g, total ratio %.6g\n", label, score.MeanAbsoluteError, score.MedianAbsoluteError, score.Bias, score.TotalRatio)
 }
 
 func parseCalibrationExclusions(values []string) (map[string]string, error) {

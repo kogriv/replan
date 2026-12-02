@@ -309,32 +309,39 @@ func validateCalibrationRequest(errors *[]Diagnostic, ws domain.Workspace, req C
 			add("resource_not_found", fmt.Sprintf("resource %s not found", id), "resource", id)
 		}
 	}
+	return resolveEstimateBaselines(ws, req.BaselineIDs, req.AllBaselines, errors)
+}
+
+func resolveEstimateBaselines(ws domain.Workspace, ids []string, all bool, errors *[]Diagnostic) []domain.Baseline {
+	add := func(code, message, id string) {
+		*errors = append(*errors, Diagnostic{Code: code, Message: message, Severity: "error", Target: Target{Kind: "baseline", ID: id}})
+	}
 	var baselines []domain.Baseline
-	if req.AllBaselines {
+	if all {
 		for _, baseline := range ws.Baselines {
 			if !domain.BaselineCarriesEstimates(baseline) {
 				continue
 			}
 			if status := baselineSealStatus(baseline); status != "verified" {
-				add("baseline_modified", fmt.Sprintf("baseline %s seal does not verify (status %s)", baseline.ID, status), "baseline", baseline.ID)
+				add("baseline_modified", fmt.Sprintf("baseline %s seal does not verify (status %s)", baseline.ID, status), baseline.ID)
 				continue
 			}
 			baselines = append(baselines, baseline)
 		}
 		return baselines
 	}
-	for _, id := range req.BaselineIDs {
+	for _, id := range ids {
 		baseline, ok := estimateBaseline(ws.Baselines, id)
 		if !ok {
-			add("baseline_not_found", fmt.Sprintf("baseline %s not found", id), "baseline", id)
+			add("baseline_not_found", fmt.Sprintf("baseline %s not found", id), id)
 			continue
 		}
 		if !domain.BaselineCarriesEstimates(baseline) {
-			add("baseline_has_no_estimates", fmt.Sprintf("baseline %s has no estimate snapshot", id), "baseline", id)
+			add("baseline_has_no_estimates", fmt.Sprintf("baseline %s has no estimate snapshot", id), id)
 			continue
 		}
 		if status := baselineSealStatus(baseline); status != "verified" {
-			add("baseline_modified", fmt.Sprintf("baseline %s seal does not verify (status %s)", id, status), "baseline", id)
+			add("baseline_modified", fmt.Sprintf("baseline %s seal does not verify (status %s)", id, status), id)
 			continue
 		}
 		baselines = append(baselines, baseline)
@@ -531,12 +538,22 @@ func calibrationRequiredMeasurement(project domain.Project, resources []string) 
 }
 
 func calibrationTaskActual(ws domain.Workspace, taskID string, scope domain.CalibrationScope, demands map[string]domain.ResourceDemand, effective []domain.Actual) (float64, bool, string) {
+	return calibrationTaskActualBefore(ws, taskID, scope, demands, effective, "")
+}
+
+func calibrationTaskActualBefore(ws domain.Workspace, taskID string, scope domain.CalibrationScope, demands map[string]domain.ResourceDemand, effective []domain.Actual, before string) (float64, bool, string) {
 	resources := stringSet(scope.Resources)
 	requireMeasurement := stringSet(scope.RequireMeasurement)
 	amount, recorded := 0.0, false
 	for _, actual := range effective {
 		if !estimateConsumptionTypes[actual.Type] {
 			continue
+		}
+		if before != "" {
+			dated := firstNonEmpty(actual.StatusDate, projectDate(ws.Project, actual.OccurredAt))
+			if dated == "" || dated >= before {
+				continue
+			}
 		}
 		demand := demands[actual.DemandRef.ID]
 		actualTask := actual.TaskRef.ID

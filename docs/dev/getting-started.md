@@ -213,7 +213,8 @@ Implemented command families as of 2026-12-02:
 - `baseline create`, `list`, `show`;
 - `estimate calibrate`, including a cited `--prior` starting factor, plus
   `list`, `show`, `apply` for sealed calibrations and calibration-linked
-  scenarios;
+  scenarios, and read-only `estimate backtest` for an expanding-window
+  out-of-sample score;
 - `audit list`, `verify`;
 - `evidence add`;
 - `actual list`, `add-consumption`, `correct`, `correct-status`, `set-remaining`,

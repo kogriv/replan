@@ -4468,3 +4468,28 @@ only be written as a comment.
 
 Thirty-eight tasks fill one slot a day until 14 December, and the release
 story moves behind them.
+
+## Step 103. A Calibration Factor Scored On The Next Week
+
+`replan estimate backtest` reads the plan and does not seal a calibration.
+For each Monday it takes the median actual/baseline ratio of clean tasks
+finished before that Monday, counting only consumption dated before the
+Monday, and scores the tasks finished in the following week. The raw estimate
+is the baseline amount. The calibrated estimate is that amount times the
+factor. Error is estimate minus actual.
+
+On the self plan's two agent resources, the same scope as the 16 November
+seal (`--since 2026-11-02`), 104 tasks were eligible and 64 of them fell in a
+scored week. In every scored week the mean absolute error fell. Pooled, the
+raw error was 0.653 hours (bias +0.614, total ratio 0.444) and the calibrated
+error was 0.217 hours (bias -0.126, total ratio 1.345). The factor removes
+most of the overestimate and then sits a little low on the sum.
+
+Without the November window, 149 tasks were eligible and 135 were scored.
+The week of 26 October, the first week with eight earlier tasks, used factor
+0.5. The week of 2 November used 0.233, close to the sealed 0.21 factor of
+29 October. Pooled, raw error was 1.398 hours (bias +1.379, total ratio
+0.284) and calibrated error was 0.452 hours (bias +0.161, total ratio
+0.773). Mean absolute error fell in every scored week here too. One week,
+23 November, kept almost the same median absolute error (0.18 raw, 0.185
+calibrated) under both scopes. Size bands are not part of this score.

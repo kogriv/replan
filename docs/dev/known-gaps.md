@@ -2,10 +2,10 @@
 
 Date: 2026-07-24, last updated 2026-12-02
 
-Status: active gap register. Entries through GAP-033 are closed. GAP-034
-and GAP-035 are the open findings from the 2026-11-23 audit review that
-still have a task. Findings from that review that already have an accepted
-task are not repeated here.
+Status: active gap register. Entries through GAP-034 are closed. GAP-035
+is the open finding from the 2026-11-23 audit review that still has a task.
+Findings from that review that already have an accepted task are not
+repeated here.
 
 ## Purpose
 
@@ -1177,24 +1177,13 @@ Backlog: `task.self.ci-hardening`.
 
 ### GAP-034: calibration factors are not scored out of sample
 
-Status: open. Confirmed in the review of the 2026-11-23 audits
-([`../audit/replan-audit-review-2026-11-23.md`](../audit/replan-audit-review-2026-11-23.md),
-finding F-14).
+Status: closed on 2026-12-02 (`task.self.calibration-backtest`).
 
-Location: `internal/app/calibration.go`. The latest sealed self-plan
-calibration is `calibration.2026-11-16.agents-since-november`: factor 0.33 on
-67 clean tasks. The earlier seals are 0.21 on 32 tasks (2026-10-29) and
-0.2125 on 39 tasks (2026-11-02).
-
-Observed impact: `estimate calibrate` reports median, aggregate, quartile and
-size-band factors from tasks that already finished. Nothing measures whether
-a factor would have improved the estimates of tasks that finished later. The
-move from 0.21 to 0.33 is itself a sign that an old factor does not hold on
-the next window.
-
-Suggested resolution: for each cut date, calibrate on tasks finished before
-it and score the next window's tasks: error of the raw baseline versus the
-calibrated estimate. Record the protocol and the self-plan result.
+Resolution: `replan estimate backtest` walks an expanding window. At each cut
+it takes the median factor from clean tasks finished before the cut, counting
+only consumption dated before the cut, and scores the next window's raw
+baseline against that calibrated estimate. The self-plan result is in
+[`../roadmap/self-dogfood-planning-calibration.md`](../roadmap/self-dogfood-planning-calibration.md).
 
 Backlog: `task.self.calibration-backtest`.
 

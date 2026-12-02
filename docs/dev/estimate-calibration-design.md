@@ -253,7 +253,27 @@ replan estimate calibrate --project <path> (--baseline <id> [--baseline <id> ...
 replan estimate list|show --project <path> [<id>] [--format json|markdown|text]
 replan estimate apply --project <path> --calibration <id> --scenario-id <id>
     --actor <id> (--dry-run|--apply) [--format json|markdown]
+replan estimate backtest --project <path> (--baseline <id> ...|--all-baselines)
+    --resource <id> [--resource <id> ...] --unit <unit> [--tag <tag>]
+    [--since <YYYY-MM-DD>] [--include-review-ready]
+    [--exclude <task-id>=<reason> ...] [--cut <YYYY-MM-DD> ...]
+    [--format json|markdown]
 ```
+
+## Out-of-sample backtest
+
+`estimate backtest` is read-only. For each cut date it calibrates on clean
+tasks whose derived finish is before the cut, using only consumption whose
+project date is before the cut, and scores tasks finished in the next window.
+The default cuts are the Mondays of the ISO weeks that contain eligible
+finishes. Repeated `--cut` dates replace that series; the last cut's window
+has no end date. The factor is the median actual/baseline ratio. The raw
+estimate is the baseline amount and the calibrated estimate is that amount
+times the factor. The report gives mean and median absolute error, bias
+(estimate minus actual) and total ratio (sum of actuals over sum of
+estimates) for both, plus the same scores pooled over every scored task. A
+cut with fewer than eight training tasks is skipped. Size bands are not
+scored here.
 
 Refusals: `baseline_not_found` (4), `baseline_has_no_estimates` and
 `baseline_modified` (2) as in `report estimates`;

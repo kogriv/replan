@@ -221,6 +221,7 @@ func printUsage(out *os.File) {
 	fmt.Fprintln(out, "  replan estimate list --project <path> [--format json|markdown|text]")
 	fmt.Fprintln(out, "  replan estimate show --project <path> <id> [--format json|markdown|text]")
 	fmt.Fprintln(out, "  replan estimate apply --project <path> --calibration <id> --scenario-id <id> --actor <id> (--dry-run|--apply) [--format json|markdown]")
+	fmt.Fprintln(out, "  replan estimate backtest --project <path> (--baseline <id> [--baseline <id> ...]|--all-baselines) --resource <id> [--resource <id> ...] --unit <unit> [--tag <tag>] [--since <YYYY-MM-DD>] [--include-review-ready] [--exclude <task-id>=<reason> ...] [--cut <YYYY-MM-DD> ...] [--format json|markdown]")
 	fmt.Fprintln(out, "  replan next --project <path> [--week <YYYY-Www>] [--format text|json]")
 	fmt.Fprintln(out, "  replan project migrate --project <path> --actor <id> [--reason <text>] [--occurred-at <RFC3339>] (--dry-run|--apply) [--format json|markdown]")
 	fmt.Fprintln(out, "  replan project format --project <path> --actor <id> --reason <text> (--dry-run|--apply) [--format json|text]")
