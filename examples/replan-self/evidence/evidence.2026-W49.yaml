@@ -221,3 +221,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.ci-hardening
+  - id: evidence.self.accept-ci-hardening
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-02T11:56:33+07:00"
+    confidence: observed
+    summary: 'Maintainer accepted the CI hardening. Review took 5 minutes. CI used 14 billable minutes against a plan of 30. CI measured from GitHub Actions runs 46812019393: 14 billable minutes. Review time stated by actor.human.maintainer: 5 minutes.'
+    targets:
+      - kind: task
+        id: task.self.ci-hardening

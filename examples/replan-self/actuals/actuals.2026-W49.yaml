@@ -335,3 +335,47 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.accept-docs-in-step-with-binary
+  - id: actual.self-ci-hardening.ci-github-actions.20261202T1156330700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.ci-hardening
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.ci-hardening.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 14
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-02T11:56:33+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-ci-hardening
+  - id: actual.self-ci-hardening.human-maintainer.20261202T1156330700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.ci-hardening
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.ci-hardening.maintainer
+    resource_ref:
+      kind: resource
+      id: resource.human.maintainer
+    amount: 0.08
+    unit: hours
+    measurement: stated
+    occurred_at: "2026-12-02T11:56:33+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-ci-hardening
