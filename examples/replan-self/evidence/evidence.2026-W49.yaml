@@ -321,3 +321,15 @@ evidence:
     targets:
       - kind: task
         id: task.self.scenario-status-gate
+  - id: evidence.self.plan-write-lock-audit-fixes
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-02T15:15:32+07:00"
+    confidence: observed
+    summary: 'The maintainer asked to keep the 2026-12-02 focused audit and to fix its two confirmed findings: the write lock misses a --dry-run value, and five consumed demands still carry remaining work.'
+    targets:
+      - kind: project
+        id: project.replan-self

@@ -661,3 +661,7 @@ current_plan:
       id: task.self.design-local-web-view
     - kind: task
       id: task.self.implement-local-web-view
+    - kind: task
+      id: task.self.write-lock-flag-value
+    - kind: task
+      id: task.self.consumed-demand-remaining

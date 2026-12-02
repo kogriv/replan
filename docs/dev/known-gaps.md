@@ -5,7 +5,9 @@ Date: 2026-07-24, last updated 2026-12-02
 Status: active gap register. Entries through GAP-035 are closed. The
 2026-11-23 audit review has no open finding left in this register.
 Findings from that review that already have an accepted task are not
-repeated here.
+repeated here. The focused audit of 2026-12-02 is
+[`../audit/replan-focused-audit-2026-12-02.md`](../audit/replan-focused-audit-2026-12-02.md).
+Its two confirmed findings are tasks, so they are not repeated here.
 
 ## Purpose
 

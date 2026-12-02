@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 326,
-  "count": 326,
+  "total": 328,
+  "count": 328,
   "_embedded": {
     "elements": [
       {
@@ -9451,6 +9451,64 @@
           },
           "status": {
             "title": "Closed"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2427,
+        "subject": "Keep the project write lock when a value looks like --dry-run",
+        "description": {
+          "raw": "Found by the 2026-12-02 focused audit (docs/audit/replan-focused-audit-2026-12-02.md). The pre-dispatch scanner treats a standalone --dry-run argument as a preview flag even when it is the value of a preceding string flag, so a write whose text value is --dry-run skips .replan/write.lock. Parse flag values before deciding the lock, and test that a value equal to --dry-run still locks while a real --dry-run does not."
+        },
+        "status": {
+          "name": "New"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0.2H",
+        "spentTime": "PT0H",
+        "startDate": "2026-12-02",
+        "dueDate": "2026-12-02",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2427"
+          },
+          "status": {
+            "title": "New"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2428,
+        "subject": "Clear leftover remaining on consumed demands",
+        "description": {
+          "raw": "Found by the 2026-12-02 focused audit (docs/audit/replan-focused-audit-2026-12-02.md). Five consumed demands still store a positive remaining_amount, and consumed demands still count as load. Set those remainings to zero with actual set-remaining. Reject a consumed demand whose recorded remaining is not zero. Leave consumed demands that omit remaining_amount alone, because an omitted remainder already reads as zero."
+        },
+        "status": {
+          "name": "New"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0.2H",
+        "spentTime": "PT0H",
+        "startDate": "2026-12-02",
+        "dueDate": "2026-12-02",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2428"
+          },
+          "status": {
+            "title": "New"
           },
           "assignee": {
             "href": "/api/v3/users/101",
