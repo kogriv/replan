@@ -833,6 +833,75 @@ class AgentSessionConsumptionTest(unittest.TestCase):
         self.assertEqual(len(out["suggested_commands"]), 1)
         self.assertIn("--demand demand.executor", out["suggested_commands"][0])
 
+    def test_subagents_are_separate_sessions_and_discovered_beside_the_parent(self):
+        parent = self.write_jsonl("session/parent.jsonl", [
+            {"timestamp": "2026-11-15T10:00:00Z", "type": "user", "sessionId": "parent", "cwd": "/p", "message": {"content": "go"}},
+            {"timestamp": "2026-11-15T10:10:00Z", "type": "assistant", "sessionId": "parent", "cwd": "/p"},
+        ])
+        self.write_jsonl("session/subagents/agent-a.jsonl", [
+            {"timestamp": "2026-11-15T10:01:00Z", "type": "user", "sessionId": "parent", "agentId": "agent-a", "cwd": "/p", "message": {"content": "go"}},
+            {"timestamp": "2026-11-15T10:04:00Z", "type": "assistant", "sessionId": "parent", "agentId": "agent-a", "cwd": "/p"},
+        ])
+        self.write_jsonl("session/subagents/agent-b.jsonl", [
+            {"timestamp": "2026-11-15T10:02:00Z", "type": "user", "sessionId": "parent", "agentId": "agent-b", "cwd": "/p", "message": {"content": "go"}},
+            {"timestamp": "2026-11-15T10:06:00Z", "type": "assistant", "sessionId": "parent", "agentId": "agent-b", "cwd": "/p"},
+        ])
+        unnamed = self.write_jsonl("session/subagents/agent-c.jsonl", [
+            {"timestamp": "2026-11-15T10:03:00Z", "type": "user", "sessionId": "parent", "cwd": "/p", "message": {"content": "go"}},
+            {"timestamp": "2026-11-15T10:05:00Z", "type": "assistant", "sessionId": "parent", "cwd": "/p"},
+        ])
+        self.write_jsonl("session/subagents/notes.jsonl", [
+            {"timestamp": "2026-11-15T10:00:00Z", "type": "user", "sessionId": "parent", "agentId": "ignored", "cwd": "/p", "message": {"content": "no"}},
+            {"timestamp": "2026-11-15T10:09:00Z", "type": "assistant", "sessionId": "parent", "agentId": "ignored", "cwd": "/p"},
+        ])
+        rc, out = self.run_helper(
+            "--from", "2026-11-15T09:00:00Z", "--to", "2026-11-15T11:00:00Z", "--claude", parent,
+        )
+        self.assertEqual(rc, 0)
+        resource = out["resources"][0]
+        self.assertEqual(resource["counts"]["files"], 4)
+        self.assertEqual(resource["seconds"], 600)
+        self.assertEqual(resource["parallel_seconds"], 540)
+        totals = {item["session_id"]: item["seconds"] for item in resource["session_totals"]}
+        self.assertEqual(totals["parent"], 600)
+        self.assertEqual(totals["agent-a"], 180)
+        self.assertEqual(totals["agent-b"], 240)
+        self.assertEqual(totals[f"file:{unnamed.resolve()}"], 120)
+        self.assertNotIn("ignored", totals)
+
+        rc, directory = self.run_helper(
+            "--from", "2026-11-15T09:00:00Z", "--to", "2026-11-15T11:00:00Z", "--claude", parent.parent,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(directory["resources"][0]["parallel_seconds"], 540)
+
+    def test_explicit_subagent_files_do_not_collapse_into_the_parent_session(self):
+        parent = self.write_jsonl("flat/parent.jsonl", [
+            {"timestamp": "2026-11-15T10:00:00Z", "type": "user", "sessionId": "parent", "cwd": "/p", "message": {"content": "go"}},
+            {"timestamp": "2026-11-15T10:10:00Z", "type": "assistant", "sessionId": "parent", "cwd": "/p"},
+        ])
+        first = self.write_jsonl("flat/a.jsonl", [
+            {"timestamp": "2026-11-15T10:01:00Z", "type": "user", "sessionId": "parent", "agentId": "agent-a", "cwd": "/p", "message": {"content": "go"}},
+            {"timestamp": "2026-11-15T10:04:00Z", "type": "assistant", "sessionId": "parent", "cwd": "/p"},
+        ])
+        second = self.write_jsonl("flat/b.jsonl", [
+            {"timestamp": "2026-11-15T10:02:00Z", "type": "user", "sessionId": "parent", "agentId": "agent-b", "cwd": "/p", "message": {"content": "go"}},
+            {"timestamp": "2026-11-15T10:06:00Z", "type": "assistant", "sessionId": "parent", "cwd": "/p"},
+        ])
+        rc, out = self.run_helper(
+            "--from", "2026-11-15T09:00:00Z", "--to", "2026-11-15T11:00:00Z",
+            "--claude", parent, "--claude", first, "--claude", second,
+        )
+        self.assertEqual(rc, 0)
+        resource = out["resources"][0]
+        self.assertEqual(resource["seconds"], 600)
+        self.assertEqual(resource["session_sum_seconds"], 1020)
+        self.assertEqual(resource["parallel_seconds"], 420)
+        self.assertEqual(
+            {item["session_id"]: item["seconds"] for item in resource["session_totals"]},
+            {"parent": 600, "agent-a": 180, "agent-b": 240},
+        )
+
     def test_missing_window_is_usage_error(self):
         rc, out = self.run_helper()
         self.assertEqual(rc, 8)

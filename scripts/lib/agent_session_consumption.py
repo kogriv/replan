@@ -322,6 +322,32 @@ def expand_paths(paths, recursive):
     return sorted(dict.fromkeys(path.resolve() for path in files), key=str)
 
 
+def with_subagent_transcripts(files):
+    """Add Claude subagent transcripts that sit beside an explicit parent file.
+
+    Claude Code writes them at <session>/subagents/agent-*.jsonl. The parent
+    path was supplied by the caller, so this is not a scan of a session home.
+    """
+    found = list(files)
+    for path in files:
+        if not path.is_file():
+            continue
+        directory = path.parent / "subagents"
+        if directory.is_dir():
+            found.extend(directory.glob("agent-*.jsonl"))
+    return sorted(dict.fromkeys(path.resolve() for path in found), key=str)
+
+
+def is_subagent_transcript(path):
+    return "subagents" in Path(path).parts
+
+
+def subagent_session_id(path, agent_id):
+    if agent_id:
+        return str(agent_id)
+    return f"file:{Path(path).resolve()}"
+
+
 def cwd_matches(value, prefixes):
     return not prefixes or (isinstance(value, str) and any(value.startswith(prefix) for prefix in prefixes))
 
@@ -371,7 +397,8 @@ def empty_skips():
 def read_claude(files, prefixes, window_start, window_end):
     groups, skipped, warnings, file_sessions = defaultdict(list), empty_skips(), [], []
     for path in files:
-        last_session, sessions_seen, rows = "", [], []
+        last_session, last_agent, sessions_seen, rows = "", "", [], []
+        subagent_file = is_subagent_transcript(path)
         with path.open(encoding="utf-8") as stream:
             for line_number, line in enumerate(stream, 1):
                 try:
@@ -384,10 +411,19 @@ def read_claude(files, prefixes, window_start, window_end):
                 if kind == "other":
                     skipped["other_type"] += 1
                     continue
+                if obj.get("agentId"):
+                    last_agent = str(obj["agentId"])
                 if obj.get("sessionId"):
                     last_session = str(obj["sessionId"])
-                    if last_session not in sessions_seen:
-                        sessions_seen.append(last_session)
+                # A subagent transcript repeats its parent's sessionId. Its own
+                # agentId, or the file when that id is absent, keeps the time
+                # from collapsing into the parent session.
+                if last_agent or subagent_file:
+                    session = subagent_session_id(path, last_agent)
+                else:
+                    session = str(obj.get("sessionId") or last_session)
+                if session and session not in sessions_seen:
+                    sessions_seen.append(session)
                 if not obj.get("timestamp"):
                     skipped["no_timestamp"] += 1
                     continue
@@ -397,7 +433,6 @@ def read_claude(files, prefixes, window_start, window_end):
                     skipped["malformed_json"] += 1
                     warnings.append(helper_envelope.diagnostic("invalid_timestamp", f"skipped invalid timestamp in {path}:{line_number}", "warning"))
                     continue
-                session = str(obj.get("sessionId") or last_session)
                 rows.append((obj, stamp, kind, session))
 
         # api-request rows have no cwd. Admit them only when another row from
@@ -719,7 +754,7 @@ def main():
     args = parser().parse_args()
     helper_envelope.guard(COMMAND)
     window_start, window_end, window_source, window_warnings = choose_window(args)
-    claude_files = expand_paths(args.claude, recursive=False)
+    claude_files = with_subagent_transcripts(expand_paths(args.claude, recursive=False))
     codex_files = expand_paths(args.codex, recursive=True)
     claude_groups, claude_skips, claude_warnings, claude_file_sessions = read_claude(claude_files, args.cwd, window_start, window_end)
     codex_groups, codex_skips, codex_warnings, codex_file_sessions = read_codex(codex_files, args.cwd, window_start, window_end)

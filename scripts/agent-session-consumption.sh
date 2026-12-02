@@ -2,7 +2,9 @@
 # Measure Claude Code and Codex agent time from local JSONL session logs.
 #
 # This helper is read-only. It never reads default session directories: every
-# transcript or rollout path must be supplied explicitly. It prints the shared
+# transcript or rollout path must be supplied explicitly. A Claude transcript
+# also contributes subagents/agent-*.jsonl beside that file. Each of those is
+# its own session, named by agentId or by the file. It prints the shared
 # JSON helper envelope.
 #
 # Usage:

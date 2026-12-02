@@ -741,7 +741,14 @@ scripts/agent-session-consumption.sh \
 
 Every input path is explicit: the helper never scans `~/.claude` or
 `~/.codex`. A Claude directory contributes its immediate `*.jsonl` files; a
-Codex directory is recursive. If Codex ran on another machine, copy only the
+Codex directory is recursive. A Claude transcript also contributes
+`subagents/agent-*.jsonl` beside that file. Claude Code stores a subagent
+there with the parent's `sessionId`; the helper measures it as its own
+session, named by `agentId`, or by the file path when `agentId` is absent.
+Passing the parent alone, or the parent and the subagent files together,
+reports their overlap in `parallel_seconds` the same way as two Claude
+sessions. A transcript with no `subagents` directory is unchanged. If Codex
+ran on another machine, copy only the
 rollout files for the reviewed work into a local, private directory first,
 then pass that directory with `--codex`. A shared machine's Codex directory
 normally contains sessions from other projects, so also pass `--cwd` with

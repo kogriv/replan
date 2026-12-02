@@ -2,8 +2,8 @@
 
 Date: 2026-07-24, last updated 2026-12-02
 
-Status: active gap register. Entries through GAP-034 are closed. GAP-035
-is the open finding from the 2026-11-23 audit review that still has a task.
+Status: active gap register. Entries through GAP-035 are closed. The
+2026-11-23 audit review has no open finding left in this register.
 Findings from that review that already have an accepted task are not
 repeated here.
 
@@ -1189,19 +1189,11 @@ Backlog: `task.self.calibration-backtest`.
 
 ### GAP-035: the session helper drops parallel subagent time
 
-Status: open. Found on 2026-11-23 while booking the audit review.
+Status: closed on 2026-12-02 (`task.self.session-helper-subagent-transcripts`).
 
-Location: `scripts/agent-session-consumption.sh`. It measures the transcripts
-it is given. Claude Code writes subagent transcripts beside the parent
-session; passing them in with the parent adds nothing, while each file
-measured alone reports its own time.
-
-Observed impact: parallel subagent time is missing from the booked agent
-hours. A parent session and two overlapping subagents are counted as the
-parent only.
-
-Suggested resolution: treat each subagent transcript as its own session and
-report the parallel time the way parallel sessions are reported. Keep the
-current result for a transcript that has no subagents.
+Resolution: a subagent transcript is its own session, named by `agentId` or
+by the file. Passing a Claude transcript also reads `subagents/agent-*.jsonl`
+beside it. Overlap with the parent is `parallel_seconds`, as for two Claude
+sessions. A transcript with no such directory measures as before.
 
 Backlog: `task.self.session-helper-subagent-transcripts`.
