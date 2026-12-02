@@ -160,3 +160,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.dashboard-speed
+  - id: evidence.self.start-docs-in-step-with-binary
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T11:05:10+07:00"
+    confidence: observed
+    summary: The maintainer approved starting the documentation alignment. Each stale statement will be checked against the current binary and CI, and the open audit findings will be registered in known-gaps with links to their tasks.
+    targets:
+      - kind: task
+        id: task.self.docs-in-step-with-binary
+  - id: evidence.self.docs-in-step-with-binary-ready
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T11:09:44+07:00"
+    confidence: observed
+    summary: Verified the documentation alignment with the full Go test suite and go vet. Exit code 3 and import github are listed as implemented. The self plan is 326 tasks, and the cited starting factor is the latest seal of 0.33 on 67 tasks. Getting-started lists evidence add, task set-scheduling, actual correct-status and workload --raw, and top-level help lists --levelled. known-gaps registers the three open audit findings. CI is described as running, including the release build. The lint baseline names the current suppressions, including wait_report.go. The sync plan and design work plan are decision records. The access model states the import-snapshot exception and what audit verify checks.
+    targets:
+      - kind: task
+        id: task.self.docs-in-step-with-binary
