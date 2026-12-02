@@ -120,8 +120,18 @@ func TestWorkloadSeparatesUnlevelledHoursAndKeepsActuals(t *testing.T) {
 	if row.Planned != 12 || row.Reserved != 12 || row.Remaining != 12 || row.Overload != 2 {
 		t.Fatalf("levelled load = %#v", row)
 	}
-	if row.UnlevelledPlanned != 20 || row.UnlevelledRemaining != 15 || row.Actual != 3 {
+	if row.UnlevelledPlanned != 20 || row.UnlevelledRemaining != 15 || row.Actual != 0 {
 		t.Fatalf("unlevelled/actual = %#v", row)
+	}
+	if !hasDiagnosticCode(result.Warnings, "undated_actual") {
+		t.Fatalf("missing undated_actual for actual_amount with no consumption record: %#v", result.Warnings)
+	}
+	whole, err := app.NewWorkloadService(staticWorkspaceLoader{workspace: ws}).Calculate(context.Background(), app.WorkloadRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(whole.Resources) != 1 || whole.Resources[0].Actual != 3 {
+		t.Fatalf("whole-plan actual = %#v, want 3", whole.Resources)
 	}
 	if row.RawPlanned == nil || *row.RawPlanned != 12 || row.RawRemaining == nil || *row.RawRemaining != 12 {
 		t.Fatalf("unlevelled demand entered raw calibrated figures: %#v", row)
@@ -666,4 +676,160 @@ func TestWorkloadUnscheduledAndUnknownRemaining(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestWorkloadActualAmountFallbackFollowsWholeDemandHistory(t *testing.T) {
+	person := domain.Ref{ID: "resource.person"}
+	slot := domain.Ref{ID: "resource.slot"}
+	twoWeeks := domain.Task{ID: "task.two", PlannedStart: "2026-07-06", PlannedFinish: "2026-07-17"}
+	oneWeek := domain.Task{ID: "task.one", PlannedStart: "2026-07-06", PlannedFinish: "2026-07-10"}
+	base := func(tasks []domain.Task, demands []domain.ResourceDemand, actuals []domain.Actual) domain.Workspace {
+		return domain.Workspace{
+			Project:         domain.Project{ID: "project.test", Timezone: "Asia/Novosibirsk"},
+			Resources:       []domain.Resource{{ID: person.ID}, {ID: slot.ID}},
+			Tasks:           tasks,
+			ResourceDemands: demands,
+			Actuals:         actuals,
+		}
+	}
+	hours := func(id, task string, amount float64, status string) domain.ResourceDemand {
+		return domain.ResourceDemand{
+			ID: id, TaskRef: domain.Ref{ID: task}, ResourceRef: person, Unit: "hours",
+			Status: status, PlannedAmount: amount, ActualAmount: amount,
+		}
+	}
+	record := func(id, demand, date string, amount float64) domain.Actual {
+		return domain.Actual{
+			ID: id, Type: "work_consumed", ResourceRef: person, DemandRef: domain.Ref{ID: demand},
+			Amount: amount, Unit: "hours", StatusDate: date,
+		}
+	}
+	correct := func(id, target string, amount float64, at string) domain.Actual {
+		corrected := amount
+		return domain.Actual{
+			ID: id, Type: "correction", CorrectsRef: domain.Ref{Kind: "actual", ID: target},
+			CorrectedAmount: &corrected, ResourceRef: person, DemandRef: domain.Ref{ID: "demand.two"},
+			Unit: "hours", OccurredAt: at,
+		}
+	}
+	actualOf := func(t *testing.T, ws domain.Workspace, week, resourceID, unit string) float64 {
+		t.Helper()
+		result, err := app.NewWorkloadService(staticWorkspaceLoader{workspace: ws}).Calculate(context.Background(), app.WorkloadRequest{Week: week})
+		if err != nil {
+			t.Fatalf("week %q: %v", week, err)
+		}
+		for _, row := range result.Resources {
+			if row.ResourceID == resourceID && row.Unit == unit {
+				return row.Actual
+			}
+		}
+		return 0
+	}
+	undatedTargets := func(t *testing.T, ws domain.Workspace, week string) []string {
+		t.Helper()
+		result, err := app.NewWorkloadService(staticWorkspaceLoader{workspace: ws}).Calculate(context.Background(), app.WorkloadRequest{Week: week})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var targets []string
+		for _, warning := range result.Warnings {
+			if warning.Code == "undated_actual" && warning.Target.Kind == "resource_demand" {
+				targets = append(targets, warning.Target.ID)
+			}
+		}
+		return targets
+	}
+
+	t.Run("one week", func(t *testing.T) {
+		ws := base([]domain.Task{oneWeek}, []domain.ResourceDemand{hours("demand.one", oneWeek.ID, 5, "consumed")}, []domain.Actual{record("actual.one", "demand.one", "2026-07-07", 5)})
+		if got := actualOf(t, ws, "2026-W28", person.ID, "hours"); got != 5 {
+			t.Fatalf("W28 actual = %v, want 5", got)
+		}
+		if got := actualOf(t, ws, "", person.ID, "hours"); got != 5 {
+			t.Fatalf("whole-plan actual = %v, want 5", got)
+		}
+		if targets := undatedTargets(t, ws, "2026-W28"); len(targets) != 0 {
+			t.Fatalf("undated warnings = %v", targets)
+		}
+	})
+
+	two := hours("demand.two", twoWeeks.ID, 8, "consumed")
+	t.Run("two weeks", func(t *testing.T) {
+		ws := base([]domain.Task{twoWeeks}, []domain.ResourceDemand{two}, []domain.Actual{record("actual.two", "demand.two", "2026-07-06", 8)})
+		if got := actualOf(t, ws, "2026-W28", person.ID, "hours"); got != 8 {
+			t.Fatalf("W28 actual = %v, want 8", got)
+		}
+		if got := actualOf(t, ws, "2026-W29", person.ID, "hours"); got != 0 {
+			t.Fatalf("W29 actual = %v, want 0", got)
+		}
+		if got := actualOf(t, ws, "", person.ID, "hours"); got != 8 {
+			t.Fatalf("whole-plan actual = %v, want 8", got)
+		}
+	})
+
+	t.Run("corrections", func(t *testing.T) {
+		ws := base([]domain.Task{twoWeeks}, []domain.ResourceDemand{two}, []domain.Actual{
+			record("actual.two", "demand.two", "2026-07-06", 8),
+			correct("actual.two.older", "actual.two", 5, "2026-07-07T10:00:00+07:00"),
+			correct("actual.two.newer", "actual.two", 3, "2026-07-08T10:00:00+07:00"),
+		})
+		if got := actualOf(t, ws, "2026-W28", person.ID, "hours"); got != 3 {
+			t.Fatalf("corrected W28 actual = %v, want 3", got)
+		}
+		if got := actualOf(t, ws, "2026-W29", person.ID, "hours"); got != 0 {
+			t.Fatalf("corrected W29 actual = %v, want 0", got)
+		}
+	})
+
+	t.Run("void", func(t *testing.T) {
+		ws := base([]domain.Task{twoWeeks}, []domain.ResourceDemand{two}, []domain.Actual{
+			record("actual.two", "demand.two", "2026-07-06", 8),
+			correct("actual.two.void", "actual.two", 0, "2026-07-08T10:00:00+07:00"),
+		})
+		if got := actualOf(t, ws, "2026-W28", person.ID, "hours"); got != 0 {
+			t.Fatalf("voided W28 actual = %v, want 0", got)
+		}
+		if got := actualOf(t, ws, "", person.ID, "hours"); got != 8 {
+			t.Fatalf("voided whole-plan actual = %v, want the undated actual_amount 8", got)
+		}
+		if targets := undatedTargets(t, ws, "2026-W28"); !reflect.DeepEqual(targets, []string{"demand.two"}) {
+			t.Fatalf("undated warnings = %v", targets)
+		}
+		if targets := undatedTargets(t, ws, ""); len(targets) != 0 {
+			t.Fatalf("whole-plan undated warnings = %v", targets)
+		}
+	})
+
+	t.Run("sum of weeks", func(t *testing.T) {
+		ws := base([]domain.Task{twoWeeks}, []domain.ResourceDemand{two}, []domain.Actual{
+			record("actual.first", "demand.two", "2026-07-06", 8),
+			record("actual.second", "demand.two", "2026-07-14", 2),
+		})
+		sum := 0.0
+		for _, week := range []string{"2026-W27", "2026-W28", "2026-W29", "2026-W30"} {
+			sum += actualOf(t, ws, week, person.ID, "hours")
+		}
+		if sum != 10 {
+			t.Fatalf("sum of weekly actuals = %v, want 10", sum)
+		}
+	})
+
+	t.Run("concurrent other week stays empty", func(t *testing.T) {
+		ws := base([]domain.Task{twoWeeks}, []domain.ResourceDemand{
+			two,
+			{ID: "demand.slot", TaskRef: domain.Ref{ID: twoWeeks.ID}, ResourceRef: slot, Unit: "concurrent_slots", PlannedAmount: 2, ActualAmount: 2},
+		}, []domain.Actual{
+			record("actual.two", "demand.two", "2026-07-06", 8),
+			{ID: "actual.slot", Type: "work_consumed", ResourceRef: slot, DemandRef: domain.Ref{ID: "demand.slot"}, Amount: 2, Unit: "concurrent_slots", StatusDate: "2026-07-06"},
+		})
+		if got := actualOf(t, ws, "2026-W29", slot.ID, "concurrent_slots"); got != 0 {
+			t.Fatalf("W29 slots = %v, want 0", got)
+		}
+		if got := actualOf(t, ws, "2026-W28", slot.ID, "concurrent_slots"); got != 2 {
+			t.Fatalf("W28 slots = %v, want 2", got)
+		}
+		if got := actualOf(t, ws, "2026-W28", person.ID, "hours"); got != 8 {
+			t.Fatalf("W28 hours = %v, want 8", got)
+		}
+	})
 }

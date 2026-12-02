@@ -123,6 +123,7 @@ type workloadCalculation struct {
 	capacityByResourceUnit map[string]float64
 	monthlyCapacity        map[string]bool
 	actualDemandIDs        map[string]bool
+	undatedActualAmount    map[string]bool
 	rows                   map[string]*ResourceWorkload
 	sharedTargets          map[string]bool
 	concurrent             map[string][]concurrentUse
@@ -141,7 +142,8 @@ func newWorkloadCalculation(req WorkloadRequest, ws domain.Workspace, result *Wo
 	return &workloadCalculation{
 		req: req, workspace: ws, result: result, resources: map[string]domain.Resource{}, pools: map[string]domain.ResourcePool{},
 		tasks: map[string]domain.Task{}, capacityByResourceUnit: map[string]float64{}, monthlyCapacity: map[string]bool{}, actualDemandIDs: map[string]bool{},
-		rows: map[string]*ResourceWorkload{}, concurrent: map[string][]concurrentUse{}, rawConcurrent: map[string][]concurrentUse{},
+		undatedActualAmount: map[string]bool{},
+		rows:                map[string]*ResourceWorkload{}, concurrent: map[string][]concurrentUse{}, rawConcurrent: map[string][]concurrentUse{},
 		calibrations: map[string]DemandCalibration{}, calibrationIDs: map[string]map[string]bool{}, rawPlanned: map[string]float64{}, rawRemaining: map[string]float64{},
 		weekStart: start, weekEnd: end, hasWeekFilter: filtered,
 	}
@@ -281,6 +283,9 @@ func (c *workloadCalculation) addCapacities() {
 }
 
 func (c *workloadCalculation) addActuals() {
+	// A consumption record anywhere in the demand's history, not only inside
+	// the requested week, is enough to retire the embedded actual_amount.
+	c.actualDemandIDs = effectiveConsumptionDemandIDs(c.workspace.Actuals)
 	for _, actual := range EffectiveActuals(c.workspace.Actuals) {
 		if actual.Type != "work_consumed" || actual.ResourceRef.ID == "" || actual.Unit == "" {
 			continue
@@ -303,10 +308,44 @@ func (c *workloadCalculation) addActuals() {
 			}
 		}
 		c.rowFor(actual.ResourceRef.ID, actual.Unit).Actual += actual.Amount
-		if actual.DemandRef.ID != "" {
-			c.actualDemandIDs[actual.DemandRef.ID] = true
-		}
 	}
+}
+
+// effectiveConsumptionDemandIDs names demands that already have an effective
+// consumption record. A void drops out of EffectiveActuals, so it does not
+// keep the embedded amount suppressed.
+func effectiveConsumptionDemandIDs(actuals []domain.Actual) map[string]bool {
+	ids := map[string]bool{}
+	for _, actual := range EffectiveActuals(actuals) {
+		if actual.Type != "work_consumed" || actual.DemandRef.ID == "" || actual.ResourceRef.ID == "" || actual.Unit == "" {
+			continue
+		}
+		ids[actual.DemandRef.ID] = true
+	}
+	return ids
+}
+
+// addEmbeddedActual uses actual_amount only when the demand has no effective
+// consumption record. That amount has no date: the whole-plan total keeps it,
+// and a week omits it instead of spreading it across the demand window.
+func (c *workloadCalculation) addEmbeddedActual(row *ResourceWorkload, demand domain.ResourceDemand, amount float64) {
+	if amount == 0 || c.actualDemandIDs[demand.ID] {
+		return
+	}
+	if c.hasWeekFilter {
+		if c.undatedActualAmount[demand.ID] {
+			return
+		}
+		c.undatedActualAmount[demand.ID] = true
+		c.result.Warnings = append(c.result.Warnings, Diagnostic{
+			Code:     "undated_actual",
+			Severity: "warning",
+			Target:   Target{Kind: "resource_demand", ID: demand.ID},
+			Message:  fmt.Sprintf("resource demand %s actual_amount is undated and was omitted from weekly workload", demand.ID),
+		})
+		return
+	}
+	row.Actual += amount
 }
 
 func (c *workloadCalculation) addDemands() {
@@ -394,10 +433,7 @@ func (c *workloadCalculation) addDemand(demand domain.ResourceDemand) {
 		c.result.Warnings = append(c.result.Warnings, Diagnostic{Code: "remaining_amount_unknown", Severity: "warning", Target: target, Message: message})
 	}
 	if c.hasWeekFilter && !span.dated {
-		// Preserve the legacy embedded actual fallback independently of planned load.
-		if !c.actualDemandIDs[demand.ID] {
-			row.Actual += demand.ActualAmount
-		}
+		c.addEmbeddedActual(row, demand, demand.ActualAmount)
 		return
 	}
 	row.RemainingPartial = row.RemainingPartial || (unknown && (share > 0 || concurrent))
@@ -415,9 +451,7 @@ func (c *workloadCalculation) addDemand(demand domain.ResourceDemand) {
 		spreadMap := spreadDayMap(span, spread)
 		c.concurrent[key] = append(c.concurrent[key], concurrentUse{span: span, planned: planned * loadScale, remaining: remaining * loadScale, reserved: reserved * loadScale, days: spreadMap})
 		c.rawConcurrent[key] = append(c.rawConcurrent[key], concurrentUse{span: span, planned: demand.PlannedAmount * loadScale, remaining: demand.Remaining() * loadScale, reserved: demand.ReservedAmount * loadScale, days: spreadMap})
-		if !c.actualDemandIDs[demand.ID] {
-			row.Actual += demand.ActualAmount
-		}
+		c.addEmbeddedActual(row, demand, demand.ActualAmount)
 		if visible && c.req.WithDemands {
 			demandScale := loadScale
 			if !demand.IsLevelled() {
@@ -438,9 +472,7 @@ func (c *workloadCalculation) addDemand(demand domain.ResourceDemand) {
 	row.Reserved += reserved * share * loadScale
 	c.rawPlanned[key] += demand.PlannedAmount * share * loadScale
 	c.rawRemaining[key] += demand.Remaining() * share * loadScale
-	if !c.actualDemandIDs[demand.ID] {
-		row.Actual += demand.ActualAmount * share
-	}
+	c.addEmbeddedActual(row, demand, demand.ActualAmount*share)
 	row.Remaining += remaining * share * loadScale
 }
 

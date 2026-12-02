@@ -490,6 +490,15 @@ If `actual_amount > planned_amount`:
 warning: actual exceeds planned
 ```
 
+Weekly actuals come from effective consumption records whose date falls in
+that week. A record in any other week still belongs to the demand, so
+`actual_amount` is not spread into the empty week. Corrections replace the
+recorded amount, and a correction to zero removes the record. `actual_amount`
+is used only when the demand has no effective consumption record. It has no
+date: the whole-plan total includes it, and a week omits it with
+`undated_actual`. The sum of weekly actuals over non-overlapping weeks equals
+the sum of the effective dated records, not that sum plus `actual_amount`.
+
 If `reserved_amount < remaining_amount` for a required demand:
 
 ```text
