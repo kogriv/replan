@@ -295,3 +295,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.session-helper-subagent-transcripts
+  - id: evidence.self.accept-session-helper-subagent-transcripts
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-02T13:15:16+07:00"
+    confidence: observed
+    summary: 'Maintainer accepted the session helper subagent count. Review took 3 minutes. CI overrun of 16 billable minutes against a plan of 10 is confirmed. CI measured from GitHub Actions runs 46820454166: 16 billable minutes. Review time stated by actor.human.maintainer: 3 minutes.'
+    targets:
+      - kind: task
+        id: task.self.session-helper-subagent-transcripts

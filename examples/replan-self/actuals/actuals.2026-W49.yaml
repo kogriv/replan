@@ -423,3 +423,47 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.accept-calibration-backtest
+  - id: actual.self-session-helper-subagent-transcripts.ci-github-actions.20261202T1315160700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.session-helper-subagent-transcripts
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.session-helper-subagent-transcripts.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 16
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-02T13:15:16+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-session-helper-subagent-transcripts
+  - id: actual.self-session-helper-subagent-transcripts.human-maintainer.20261202T1315160700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.session-helper-subagent-transcripts
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.session-helper-subagent-transcripts.maintainer
+    resource_ref:
+      kind: resource
+      id: resource.human.maintainer
+    amount: 0.05
+    unit: hours
+    measurement: stated
+    occurred_at: "2026-12-02T13:15:16+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-session-helper-subagent-transcripts
