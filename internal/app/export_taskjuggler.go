@@ -721,11 +721,13 @@ func writeTaskJugglerProject(b *strings.Builder, project domain.Project, statusD
 }
 
 func taskJugglerTaskSchedules(ws domain.Workspace, demandIDsByTask map[string][]string, warnings *[]Diagnostic) map[string]taskJugglerTaskSchedule {
+	audits := statusAuditsByTask(ws.AuditRecords)
+	effective := EffectiveActuals(ws.Actuals)
 	schedules := make(map[string]taskJugglerTaskSchedule, len(ws.Tasks))
 	withoutDates := []string{}
 	for _, task := range ws.Tasks {
-		finished := TaskJugglerTaskFixedByExport(ws, task)
-		actual := deriveTaskActualWindow(ws, task.ID, demandIDsByTask[task.ID], false)
+		finished := taskJugglerTaskFixedByExport(ws, task, audits, effective)
+		actual := deriveIndexedTaskActualWindow(ws, task.ID, demandIDsByTask[task.ID], false, audits, effective)
 		windowStart := task.PlannedStart
 		if actual.Start != "" && (windowStart == "" || actual.Start < windowStart) {
 			windowStart = actual.Start
@@ -779,6 +781,10 @@ func taskJugglerTaskSchedules(ws domain.Workspace, demandIDsByTask map[string][]
 // fixed start/end dates without effort. Importers must skip these rows because
 // they only echo dates selected by the export.
 func TaskJugglerTaskFixedByExport(ws domain.Workspace, task domain.Task) bool {
+	return taskJugglerTaskFixedByExport(ws, task, statusAuditsByTask(ws.AuditRecords), EffectiveActuals(ws.Actuals))
+}
+
+func taskJugglerTaskFixedByExport(ws domain.Workspace, task domain.Task, audits map[string][]domain.AuditRecord, effective []domain.Actual) bool {
 	switch strings.ToLower(strings.TrimSpace(task.TrackingStatus)) {
 	case "accepted", "done":
 		return true
@@ -799,7 +805,7 @@ func TaskJugglerTaskFixedByExport(ws domain.Workspace, task domain.Task) bool {
 				demandIDs = append(demandIDs, demand.ID)
 			}
 		}
-		actual := deriveTaskActualWindow(ws, task.ID, demandIDs, false)
+		actual := deriveIndexedTaskActualWindow(ws, task.ID, demandIDs, false, audits, effective)
 		return actual.Start != "" || actual.Finish != ""
 	default:
 		return false

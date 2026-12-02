@@ -467,7 +467,7 @@ func TestCalibrationSuggestionsUseMaximalScopeAndUnusedTasks(t *testing.T) {
 	}
 	ws.Calibrations = []domain.Calibration{calibration}
 	candidates := map[calibrationSuggestionKey]CalibrationSuggestion{}
-	addCalibrationSuggestion(candidates, ws, baseline, []string{"resource.executor"}, "hours")
+	addCalibrationSuggestion(candidates, ws, baseline, []string{"resource.executor"}, "hours", statusAuditsByTask(ws.AuditRecords), EffectiveActuals(ws.Actuals))
 	for _, suggestion := range candidates {
 		if suggestion.Count != 8 {
 			t.Fatalf("suggestion=%#v", suggestion)

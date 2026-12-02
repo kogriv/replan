@@ -19,15 +19,30 @@ type actualWindowRecord struct {
 	occurredAt string
 }
 
+// statusAuditsByTask groups effective status audits by task. Each task's
+// slice keeps the global occurred-at order. A run that visits many tasks
+// builds this once instead of sorting the whole audit again per task.
+func statusAuditsByTask(records []domain.AuditRecord) map[string][]domain.AuditRecord {
+	grouped := make(map[string][]domain.AuditRecord)
+	for _, audit := range EffectiveStatusAudits(records) {
+		grouped[audit.TargetRef.ID] = append(grouped[audit.TargetRef.ID], audit)
+	}
+	return grouped
+}
+
 // deriveTaskActualWindow shares the report and mutation rule. demandIDs is
 // explicit because estimate reports include baseline demands while the task
 // command deliberately supplies only the task's current demands.
 func deriveTaskActualWindow(ws domain.Workspace, taskID string, demandIDs []string, finishFallback bool) taskActualWindow {
+	return deriveIndexedTaskActualWindow(ws, taskID, demandIDs, finishFallback, statusAuditsByTask(ws.AuditRecords), EffectiveActuals(ws.Actuals))
+}
+
+func deriveIndexedTaskActualWindow(ws domain.Workspace, taskID string, demandIDs []string, finishFallback bool, audits map[string][]domain.AuditRecord, effective []domain.Actual) taskActualWindow {
 	window := taskActualWindow{StartSource: "none", FinishSource: "none"}
 	var starts []actualWindowRecord
 	var finishes []string
-	for _, audit := range EffectiveStatusAudits(ws.AuditRecords) {
-		if audit.TargetRef.ID != taskID || audit.NewStatus == "" {
+	for _, audit := range audits[taskID] {
+		if audit.NewStatus == "" {
 			continue
 		}
 		date := firstNonEmpty(audit.StatusDate, projectDate(ws.Project, audit.OccurredAt))
@@ -55,7 +70,7 @@ func deriveTaskActualWindow(ws domain.Workspace, taskID string, demandIDs []stri
 		demands[id] = true
 	}
 	consumptionRecords := map[string]actualWindowRecord{}
-	for _, actual := range EffectiveActuals(ws.Actuals) {
+	for _, actual := range effective {
 		if !estimateConsumptionTypes[actual.Type] || (actual.TaskRef.ID != taskID && !demands[actual.DemandRef.ID]) {
 			continue
 		}

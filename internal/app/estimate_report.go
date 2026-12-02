@@ -187,10 +187,18 @@ type estimateIndex struct {
 	baselineResources map[string]bool
 	resourceNames     map[string]string
 	projectDays       map[time.Weekday]bool
+	statusAudits      map[string][]domain.AuditRecord
+	effectiveActuals  []domain.Actual
 }
 
 func buildEstimateReport(result *EstimateReportResult, ws domain.Workspace, baseline domain.Baseline) {
+	buildEstimateReportIndexed(result, ws, baseline, statusAuditsByTask(ws.AuditRecords), EffectiveActuals(ws.Actuals))
+}
+
+func buildEstimateReportIndexed(result *EstimateReportResult, ws domain.Workspace, baseline domain.Baseline, audits map[string][]domain.AuditRecord, effective []domain.Actual) {
 	index := newEstimateIndex(ws, baseline)
+	index.statusAudits = audits
+	index.effectiveActuals = effective
 	baselineByTask := map[string][]domain.BaselineDemandEntry{}
 	for _, demand := range baseline.IncludedDemands {
 		baselineByTask[demand.Task] = append(baselineByTask[demand.Task], demand)
@@ -314,7 +322,7 @@ func estimateScheduleRow(ws domain.Workspace, task domain.BaselineTaskEntry, bas
 	for _, demand := range baselineDemands {
 		demandIDs = append(demandIDs, demand.ID)
 	}
-	actual := deriveTaskActualWindow(ws, task.ID, demandIDs, false)
+	actual := deriveIndexedTaskActualWindow(ws, task.ID, demandIDs, false, index.statusAudits, index.effectiveActuals)
 	row.ActualStart, row.ActualStartSource = actual.Start, actual.StartSource
 	row.ActualFinish, row.ActualFinishSource = actual.Finish, actual.FinishSource
 	if finish, ok := parseWorkloadDate(row.ActualFinish); ok {

@@ -400,6 +400,10 @@ func buildCalibration(ws domain.Workspace, baselines []domain.Baseline, req Cali
 }
 
 func calibrationObservations(ws domain.Workspace, baselines []domain.Baseline, scope domain.CalibrationScope, explicit map[string]string) ([]calibrationObservation, []domain.CalibrationExclusion) {
+	return calibrationObservationsIndexed(ws, baselines, scope, explicit, statusAuditsByTask(ws.AuditRecords), EffectiveActuals(ws.Actuals))
+}
+
+func calibrationObservationsIndexed(ws domain.Workspace, baselines []domain.Baseline, scope domain.CalibrationScope, explicit map[string]string, audits map[string][]domain.AuditRecord, effective []domain.Actual) ([]calibrationObservation, []domain.CalibrationExclusion) {
 	scope.RequireMeasurement = calibrationRequiredMeasurement(ws.Project, scope.Resources)
 	tasks := map[string]domain.Task{}
 	demands := map[string]domain.ResourceDemand{}
@@ -453,7 +457,7 @@ func calibrationObservations(ws domain.Workspace, baselines []domain.Baseline, s
 		for _, c := range candidates {
 			allDemandIDs = append(allDemandIDs, c.demandIDs...)
 		}
-		window := deriveTaskActualWindow(ws, taskID, uniqueSorted(allDemandIDs), false)
+		window := deriveIndexedTaskActualWindow(ws, taskID, uniqueSorted(allDemandIDs), false, audits, effective)
 		if reason == "" && window.Start == "" {
 			reason = "actual_start_unknown"
 		}
@@ -476,7 +480,7 @@ func calibrationObservations(ws domain.Workspace, baselines []domain.Baseline, s
 		if reason == "" && selected.amount <= 0 {
 			reason = "baseline_amount_not_positive"
 		}
-		actual, recorded, actualReason := calibrationTaskActual(ws, taskID, scope, demands)
+		actual, recorded, actualReason := calibrationTaskActual(ws, taskID, scope, demands, effective)
 		reason = calibrationActualExclusion(reason, actualReason, recorded)
 		if reason != "" {
 			excluded = append(excluded, domain.CalibrationExclusion{Task: taskID, Reason: reason})
@@ -526,11 +530,11 @@ func calibrationRequiredMeasurement(project domain.Project, resources []string) 
 	return uniqueSorted(required)
 }
 
-func calibrationTaskActual(ws domain.Workspace, taskID string, scope domain.CalibrationScope, demands map[string]domain.ResourceDemand) (float64, bool, string) {
+func calibrationTaskActual(ws domain.Workspace, taskID string, scope domain.CalibrationScope, demands map[string]domain.ResourceDemand, effective []domain.Actual) (float64, bool, string) {
 	resources := stringSet(scope.Resources)
 	requireMeasurement := stringSet(scope.RequireMeasurement)
 	amount, recorded := 0.0, false
-	for _, actual := range EffectiveActuals(ws.Actuals) {
+	for _, actual := range effective {
 		if !estimateConsumptionTypes[actual.Type] {
 			continue
 		}
@@ -1071,6 +1075,8 @@ func supersededCalibrationID(calibrations []domain.Calibration, selected domain.
 // clean finished tasks. Explicit judgement exclusions remain an operator
 // choice, so next suggests the command rather than creating a record.
 func CalibrationSuggestions(ws domain.Workspace) []CalibrationSuggestion {
+	audits := statusAuditsByTask(ws.AuditRecords)
+	effective := EffectiveActuals(ws.Actuals)
 	candidates := map[calibrationSuggestionKey]CalibrationSuggestion{}
 	limited := []domain.Baseline{}
 	for _, baseline := range ws.Baselines {
@@ -1088,7 +1094,7 @@ func CalibrationSuggestions(ws domain.Workspace) []CalibrationSuggestion {
 			}
 		}
 		report := EstimateReportResult{Resources: []EstimateResourceSummary{}, SplitGroups: []EstimateSplitGroupSummary{}, Tasks: []EstimateTask{}}
-		buildEstimateReport(&report, ws, baseline)
+		buildEstimateReportIndexed(&report, ws, baseline, audits, effective)
 		for _, group := range report.SplitGroups {
 			resources := uniqueSorted(append([]string{group.OriginalResourceID}, group.SplitResourceIDs...))
 			key := calibrationSuggestionKey{baseline: baseline.ID, unit: group.Unit, resources: strings.Join(resources, "\x00")}
@@ -1098,10 +1104,10 @@ func CalibrationSuggestions(ws domain.Workspace) []CalibrationSuggestion {
 			if calibrationScopeHasStrictSuperset(key, resources, scopes) {
 				continue
 			}
-			addCalibrationSuggestion(candidates, ws, baseline, resources, key.unit)
+			addCalibrationSuggestion(candidates, ws, baseline, resources, key.unit, audits, effective)
 		}
 	}
-	addAllBaselineSuggestions(candidates, ws, limited)
+	addAllBaselineSuggestions(candidates, ws, limited, audits, effective)
 	result := []CalibrationSuggestion{}
 	for _, suggestion := range candidates {
 		result = append(result, suggestion)
@@ -1127,7 +1133,7 @@ func CalibrationSuggestions(ws domain.Workspace) []CalibrationSuggestion {
 		}
 		seenScopes[scope] = true
 		if latest, ok := latestMeasuredCalibrationForScope(ws.Calibrations, suggestion.Resources, suggestion.Unit, suggestion.Tag); ok {
-			suggestion = windowedCalibrationSuggestion(ws, suggestion, latest)
+			suggestion = windowedCalibrationSuggestion(ws, suggestion, latest, audits, effective)
 			if suggestion.Count < CalibrationMinimumSample {
 				continue
 			}
@@ -1136,8 +1142,8 @@ func CalibrationSuggestions(ws domain.Workspace) []CalibrationSuggestion {
 		}
 		unique = append(unique, suggestion)
 	}
-	unique = appendPriorReplacementSuggestions(unique, ws)
-	unique = appendMeasuredReplacementSuggestions(unique, ws)
+	unique = appendPriorReplacementSuggestions(unique, ws, audits, effective)
+	unique = appendMeasuredReplacementSuggestions(unique, ws, audits, effective)
 	sort.Slice(unique, func(i, j int) bool {
 		left := unique[i].Unit + "\x00" + unique[i].Tag + "\x00" + strings.Join(unique[i].Resources, "\x00")
 		right := unique[j].Unit + "\x00" + unique[j].Tag + "\x00" + strings.Join(unique[j].Resources, "\x00")
@@ -1160,15 +1166,15 @@ func latestMeasuredCalibrationForScope(calibrations []domain.Calibration, resour
 	return latest, found
 }
 
-func windowedCalibrationSuggestion(ws domain.Workspace, suggestion CalibrationSuggestion, calibration domain.Calibration) CalibrationSuggestion {
+func windowedCalibrationSuggestion(ws domain.Workspace, suggestion CalibrationSuggestion, calibration domain.Calibration, audits map[string][]domain.AuditRecord, effective []domain.Actual) CalibrationSuggestion {
 	since := projectDate(ws.Project, calibration.ApprovedAt)
 	baselines := suggestionBaselines(ws, suggestion)
 	scope := domain.CalibrationScope{Resources: suggestion.Resources, Unit: suggestion.Unit, Tag: suggestion.Tag, Since: since}
-	observations, _ := calibrationObservations(ws, baselines, scope, nil)
+	observations, _ := calibrationObservationsIndexed(ws, baselines, scope, nil, audits, effective)
 	count := countNewCalibrationObservations(observations, calibration.Sample.Tasks)
 	if count < CalibrationMinimumSample {
 		scope.IncludeReviewReady = true
-		observations, _ = calibrationObservations(ws, baselines, scope, nil)
+		observations, _ = calibrationObservationsIndexed(ws, baselines, scope, nil, audits, effective)
 		count = countNewCalibrationObservations(observations, calibration.Sample.Tasks)
 		suggestion.IncludeReviewReady = count >= CalibrationMinimumSample
 	}
@@ -1202,7 +1208,7 @@ func suggestionBaselines(ws domain.Workspace, suggestion CalibrationSuggestion) 
 	return baselines
 }
 
-func appendMeasuredReplacementSuggestions(suggestions []CalibrationSuggestion, ws domain.Workspace) []CalibrationSuggestion {
+func appendMeasuredReplacementSuggestions(suggestions []CalibrationSuggestion, ws domain.Workspace, audits map[string][]domain.AuditRecord, effective []domain.Actual) []CalibrationSuggestion {
 	seen := map[string]bool{}
 	for _, suggestion := range suggestions {
 		seen[suggestion.Unit+"\x00"+suggestion.Tag+"\x00"+strings.Join(uniqueSorted(suggestion.Resources), "\x00")] = true
@@ -1221,7 +1227,7 @@ func appendMeasuredReplacementSuggestions(suggestions []CalibrationSuggestion, w
 			continue
 		}
 		suggestion := CalibrationSuggestion{AllBaselines: true, Resources: resources, Unit: calibration.Scope.Unit, Tag: calibration.Scope.Tag}
-		suggestion = windowedCalibrationSuggestion(ws, suggestion, calibration)
+		suggestion = windowedCalibrationSuggestion(ws, suggestion, calibration, audits, effective)
 		if suggestion.Count < CalibrationMinimumSample {
 			continue
 		}
@@ -1245,7 +1251,7 @@ func latestCalibrationForScope(calibrations []domain.Calibration, resources []st
 	return latest, found
 }
 
-func appendPriorReplacementSuggestions(suggestions []CalibrationSuggestion, ws domain.Workspace) []CalibrationSuggestion {
+func appendPriorReplacementSuggestions(suggestions []CalibrationSuggestion, ws domain.Workspace, audits map[string][]domain.AuditRecord, effective []domain.Actual) []CalibrationSuggestion {
 	baselines := make([]domain.Baseline, 0, len(ws.Baselines))
 	for _, baseline := range ws.Baselines {
 		if domain.BaselineCarriesEstimates(baseline) && baselineSealStatus(baseline) == "verified" {
@@ -1261,12 +1267,12 @@ func appendPriorReplacementSuggestions(suggestions []CalibrationSuggestion, ws d
 			continue
 		}
 		resources := uniqueSorted(prior.Scope.Resources)
-		observations, _ := calibrationObservations(ws, baselines, prior.Scope, nil)
+		observations, _ := calibrationObservationsIndexed(ws, baselines, prior.Scope, nil, audits, effective)
 		includeReviewReady := false
 		if len(observations) < CalibrationMinimumSample {
 			scope := prior.Scope
 			scope.IncludeReviewReady = true
-			observations, _ = calibrationObservations(ws, baselines, scope, nil)
+			observations, _ = calibrationObservationsIndexed(ws, baselines, scope, nil, audits, effective)
 			includeReviewReady = len(observations) >= CalibrationMinimumSample
 		}
 		if len(observations) < CalibrationMinimumSample {
@@ -1288,7 +1294,7 @@ func appendPriorReplacementSuggestions(suggestions []CalibrationSuggestion, ws d
 	return suggestions
 }
 
-func addAllBaselineSuggestions(candidates map[calibrationSuggestionKey]CalibrationSuggestion, ws domain.Workspace, baselines []domain.Baseline) {
+func addAllBaselineSuggestions(candidates map[calibrationSuggestionKey]CalibrationSuggestion, ws domain.Workspace, baselines []domain.Baseline, audits map[string][]domain.AuditRecord, effective []domain.Actual) {
 	if len(baselines) == 0 {
 		return
 	}
@@ -1301,7 +1307,7 @@ func addAllBaselineSuggestions(candidates map[calibrationSuggestionKey]Calibrati
 			}
 		}
 		report := EstimateReportResult{Resources: []EstimateResourceSummary{}, SplitGroups: []EstimateSplitGroupSummary{}, Tasks: []EstimateTask{}}
-		buildEstimateReport(&report, ws, baseline)
+		buildEstimateReportIndexed(&report, ws, baseline, audits, effective)
 		for _, group := range report.SplitGroups {
 			resources := uniqueSorted(append([]string{group.OriginalResourceID}, group.SplitResourceIDs...))
 			key := calibrationSuggestionKey{baseline: "*", unit: group.Unit, resources: strings.Join(resources, "\x00")}
@@ -1314,7 +1320,7 @@ func addAllBaselineSuggestions(candidates map[calibrationSuggestionKey]Calibrati
 		}
 		resources = uniqueSorted(resources)
 		scope := domain.CalibrationScope{Resources: resources, Unit: key.unit}
-		observations, _ := calibrationObservations(ws, baselines, scope, nil)
+		observations, _ := calibrationObservationsIndexed(ws, baselines, scope, nil, audits, effective)
 		count := 0
 		for _, observation := range observations {
 			if !calibrationTaskSampleUsed(ws.Calibrations, observation.taskID, resources, key.unit) {
@@ -1324,7 +1330,7 @@ func addAllBaselineSuggestions(candidates map[calibrationSuggestionKey]Calibrati
 		includeReviewReady := false
 		if count < CalibrationMinimumSample {
 			scope.IncludeReviewReady = true
-			observations, _ = calibrationObservations(ws, baselines, scope, nil)
+			observations, _ = calibrationObservationsIndexed(ws, baselines, scope, nil, audits, effective)
 			count = 0
 			for _, observation := range observations {
 				if !calibrationTaskSampleUsed(ws.Calibrations, observation.taskID, resources, key.unit) {
@@ -1346,10 +1352,10 @@ func addAllBaselineSuggestions(candidates map[calibrationSuggestionKey]Calibrati
 	}
 }
 
-func addCalibrationSuggestion(candidates map[calibrationSuggestionKey]CalibrationSuggestion, ws domain.Workspace, baseline domain.Baseline, resources []string, unit string) {
+func addCalibrationSuggestion(candidates map[calibrationSuggestionKey]CalibrationSuggestion, ws domain.Workspace, baseline domain.Baseline, resources []string, unit string, audits map[string][]domain.AuditRecord, effective []domain.Actual) {
 	resources = uniqueSorted(resources)
 	scope := domain.CalibrationScope{Resources: resources, Unit: unit}
-	observations, _ := calibrationObservations(ws, []domain.Baseline{baseline}, scope, nil)
+	observations, _ := calibrationObservationsIndexed(ws, []domain.Baseline{baseline}, scope, nil, audits, effective)
 	count := 0
 	for _, observation := range observations {
 		if !calibrationTaskSampleUsed(ws.Calibrations, observation.taskID, resources, unit) {
@@ -1359,7 +1365,7 @@ func addCalibrationSuggestion(candidates map[calibrationSuggestionKey]Calibratio
 	includeReviewReady := false
 	if count < CalibrationMinimumSample {
 		scope.IncludeReviewReady = true
-		observations, _ = calibrationObservations(ws, []domain.Baseline{baseline}, scope, nil)
+		observations, _ = calibrationObservationsIndexed(ws, []domain.Baseline{baseline}, scope, nil, audits, effective)
 		count = 0
 		for _, observation := range observations {
 			if !calibrationTaskSampleUsed(ws.Calibrations, observation.taskID, resources, unit) {
