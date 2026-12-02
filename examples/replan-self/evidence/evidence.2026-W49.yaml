@@ -73,3 +73,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.openproject-paging
+  - id: evidence.self.accept-openproject-paging
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-02T09:50:31+07:00"
+    confidence: observed
+    summary: 'Maintainer accepted the OpenProject paging fix. Review took 10 minutes. CI overrun of 15 billable minutes against a plan of 10 is confirmed. CI measured from GitHub Actions runs 46793433611: 15 billable minutes. Review time stated by actor.human.maintainer: 10 minutes. CI measured from GitHub Actions runs 46793433611: 15 billable minutes. Review time stated by actor.human.maintainer: 10 minutes.'
+    targets:
+      - kind: task
+        id: task.self.openproject-paging

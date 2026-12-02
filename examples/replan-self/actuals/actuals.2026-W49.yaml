@@ -159,3 +159,47 @@ actuals:
       - kind: evidence
         id: evidence.self.accept-actual-fallback-per-demand
     reason: Maintainer stated 8 minutes of review, replacing the 10 minutes recorded at acceptance.
+  - id: actual.self-openproject-paging.ci-github-actions.20261202T0950310700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.openproject-paging
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.openproject-paging.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 15
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-02T09:50:31+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-openproject-paging
+  - id: actual.self-openproject-paging.human-maintainer.20261202T0950310700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.openproject-paging
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.openproject-paging.maintainer
+    resource_ref:
+      kind: resource
+      id: resource.human.maintainer
+    amount: 0.17
+    unit: hours
+    measurement: stated
+    occurred_at: "2026-12-02T09:50:31+07:00"
+    status_date: "2026-12-02"
+    accepted_by:
+      kind: actor
+      id: actor.human.maintainer
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.accept-openproject-paging
