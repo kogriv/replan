@@ -86,3 +86,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.openproject-paging
+  - id: evidence.self.start-output-guard-resolves-symlinks
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T10:01:50+07:00"
+    confidence: observed
+    summary: The maintainer approved starting the output-path symlink guard. The project path and the nearest existing parent of the output are resolved before the inside-project comparison.
+    targets:
+      - kind: task
+        id: task.self.output-guard-resolves-symlinks
+  - id: evidence.self.output-guard-resolves-symlinks-ready
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T10:04:45+07:00"
+    confidence: observed
+    summary: Verified the output-path symlink guard with the full Go test suite and go vet. The project path and the nearest existing parent of the output are resolved before the comparison, including a dangling link. Scenario and bindings writes through either symlink direction keep their existing error codes.
+    targets:
+      - kind: task
+        id: task.self.output-guard-resolves-symlinks
