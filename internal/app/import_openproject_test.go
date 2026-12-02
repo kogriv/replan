@@ -1727,3 +1727,215 @@ func TestOpenProjectImportFollowsSameOriginRedirects(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenProjectImportPagesByItemsRead(t *testing.T) {
+	t.Setenv("REPLAN_TEST_OPENPROJECT_TOKEN", "test-token")
+	profile := func(serverURL string) domain.Workspace {
+		return domain.Workspace{Project: domain.Project{
+			ID: "project.test", Name: "Test",
+			SourceProfiles: []domain.SourceProfile{{
+				ID: "openproject.test", Source: "openproject", BaseURL: serverURL, ProjectID: "demo", TokenEnv: "REPLAN_TEST_OPENPROJECT_TOKEN",
+			}},
+		}}
+	}
+	t.Run("capped relations", func(t *testing.T) {
+		var offsets []string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case "/api/v3/projects/demo/work_packages":
+				fmt.Fprint(w, `{
+  "_type":"Collection","total":2,"count":2,"pageSize":100,
+  "_embedded":{"elements":[
+    {"id":1234,"subject":"A","status":{"name":"New"},"_links":{"self":{"href":"/api/v3/work_packages/1234"},"status":{"title":"New"}}},
+    {"id":1235,"subject":"B","status":{"name":"New"},"_links":{"self":{"href":"/api/v3/work_packages/1235"},"status":{"title":"New"}}}
+  ]}}`)
+			case "/api/v3/relations":
+				offset := r.URL.Query().Get("offset")
+				offsets = append(offsets, offset)
+				if len(offsets) > 4 {
+					t.Fatalf("relations paging did not stop, offsets %v", offsets)
+				}
+				page, _ := strconv.Atoi(offset)
+				start := (page - 1) * 2
+				ids := []int{1, 2, 3, 4, 5}
+				var elements []string
+				if start < len(ids) {
+					end := start + 2
+					if end > len(ids) {
+						end = len(ids)
+					}
+					for _, id := range ids[start:end] {
+						elements = append(elements, fmt.Sprintf(`{"id":%d,"type":"precedes","_links":{"self":{"href":"/api/v3/relations/%d"},"from":{"href":"/api/v3/work_packages/1234"},"to":{"href":"/api/v3/work_packages/1235"}}}`, id, id))
+					}
+				}
+				fmt.Fprintf(w, `{"_type":"Collection","total":5,"count":%d,"pageSize":2,"_embedded":{"elements":[%s]}}`, len(elements), strings.Join(elements, ","))
+			default:
+				t.Fatalf("unexpected path %q", r.URL.Path)
+			}
+		}))
+		defer server.Close()
+		result, err := app.NewOpenProjectImportService(stubLoader{ws: profile(server.URL)}).Import(context.Background(), app.OpenProjectImportRequest{
+			DryRun: true, Profile: "openproject.test", IncludeRelations: true, PageSize: 100,
+		})
+		if err != nil {
+			t.Fatalf("Import returned %v %#v", err, result.Errors)
+		}
+		if got := fmt.Sprint(offsets); got != "[1 2 3]" {
+			t.Fatalf("relation offsets = %s, want [1 2 3]", got)
+		}
+		if len(result.DependencyCandidates) != 5 {
+			t.Fatalf("dependencies = %d, want 5", len(result.DependencyCandidates))
+		}
+	})
+
+	t.Run("capped time entries", func(t *testing.T) {
+		var offsets []string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case "/api/v3/projects/demo/work_packages":
+				fmt.Fprint(w, openProjectCollectionJSON(1, 1, 100, 1234, "Implement validation command", "In progress", "", ""))
+			case "/api/v3/time_entries":
+				offset := r.URL.Query().Get("offset")
+				offsets = append(offsets, offset)
+				if len(offsets) > 4 {
+					t.Fatalf("time entry paging did not stop, offsets %v", offsets)
+				}
+				page, _ := strconv.Atoi(offset)
+				start := (page - 1) * 2
+				ids := []int{11, 12, 13, 14, 15}
+				var elements []string
+				if start < len(ids) {
+					end := start + 2
+					if end > len(ids) {
+						end = len(ids)
+					}
+					for _, id := range ids[start:end] {
+						elements = append(elements, fmt.Sprintf(`{"id":%d,"hours":"PT1H","spentOn":"2026-07-23","_links":{"self":{"href":"/api/v3/time_entries/%d"},"entity":{"href":"/api/v3/work_packages/1234"}}}`, id, id))
+					}
+				}
+				fmt.Fprintf(w, `{"_type":"Collection","total":5,"count":%d,"pageSize":2,"_embedded":{"elements":[%s]}}`, len(elements), strings.Join(elements, ","))
+			default:
+				t.Fatalf("unexpected path %q", r.URL.Path)
+			}
+		}))
+		defer server.Close()
+		result, err := app.NewOpenProjectImportService(stubLoader{ws: profile(server.URL)}).Import(context.Background(), app.OpenProjectImportRequest{
+			DryRun: true, Profile: "openproject.test", IncludeTimeEntries: true, PageSize: 100,
+		})
+		if err != nil {
+			t.Fatalf("Import returned %v %#v", err, result.Errors)
+		}
+		if got := fmt.Sprint(offsets); got != "[1 2 3]" {
+			t.Fatalf("time entry offsets = %s, want [1 2 3]", got)
+		}
+		if len(result.TimeEntryCandidates) != 5 {
+			t.Fatalf("time entries = %d, want 5", len(result.TimeEntryCandidates))
+		}
+	})
+
+	t.Run("work packages without count", func(t *testing.T) {
+		var offsets []string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			offset := r.URL.Query().Get("offset")
+			offsets = append(offsets, offset)
+			if len(offsets) > 5 {
+				t.Fatalf("work package paging did not stop, offsets %v", offsets)
+			}
+			subjects := []string{"One", "Two", "Three"}
+			page, _ := strconv.Atoi(offset)
+			index := page - 1
+			elements := ""
+			if index >= 0 && index < len(subjects) {
+				id := 2000 + page
+				elements = fmt.Sprintf(`{"id":%d,"subject":%q,"status":{"name":"New"},"_links":{"self":{"href":"/api/v3/work_packages/%d"},"status":{"title":"New"}}}`, id, subjects[index], id)
+			}
+			fmt.Fprintf(w, `{"_type":"Collection","total":3,"pageSize":1,"_embedded":{"elements":[%s]}}`, elements)
+		}))
+		defer server.Close()
+		result, err := app.NewOpenProjectImportService(stubLoader{ws: profile(server.URL)}).Import(context.Background(), app.OpenProjectImportRequest{
+			DryRun: true, Profile: "openproject.test", PageSize: 100,
+		})
+		if err != nil {
+			t.Fatalf("Import returned %v %#v", err, result.Errors)
+		}
+		if got := fmt.Sprint(offsets); got != "[1 2 3]" {
+			t.Fatalf("work package offsets = %s, want [1 2 3]", got)
+		}
+		if len(result.TaskCandidates) != 3 {
+			t.Fatalf("tasks = %d, want 3", len(result.TaskCandidates))
+		}
+	})
+
+	t.Run("missing total then empty page", func(t *testing.T) {
+		var offsets []string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			offset := r.URL.Query().Get("offset")
+			offsets = append(offsets, offset)
+			if len(offsets) > 4 {
+				t.Fatalf("paging did not stop, offsets %v", offsets)
+			}
+			var elements string
+			switch offset {
+			case "1":
+				elements = `{"id":31,"subject":"One","status":{"name":"New"},"_links":{"self":{"href":"/api/v3/work_packages/31"},"status":{"title":"New"}}},{"id":32,"subject":"Two","status":{"name":"New"},"_links":{"self":{"href":"/api/v3/work_packages/32"},"status":{"title":"New"}}}`
+			case "2":
+				elements = `{"id":33,"subject":"Three","status":{"name":"New"},"_links":{"self":{"href":"/api/v3/work_packages/33"},"status":{"title":"New"}}}`
+			default:
+				elements = ""
+			}
+			fmt.Fprintf(w, `{"_type":"Collection","pageSize":100,"_embedded":{"elements":[%s]}}`, elements)
+		}))
+		defer server.Close()
+		result, err := app.NewOpenProjectImportService(stubLoader{ws: profile(server.URL)}).Import(context.Background(), app.OpenProjectImportRequest{
+			DryRun: true, Profile: "openproject.test", PageSize: 100,
+		})
+		if err != nil {
+			t.Fatalf("Import returned %v %#v", err, result.Errors)
+		}
+		if got := fmt.Sprint(offsets); got != "[1 2 3]" {
+			t.Fatalf("offsets = %s, want [1 2 3]", got)
+		}
+		if len(result.TaskCandidates) != 3 {
+			t.Fatalf("tasks = %d, want 3", len(result.TaskCandidates))
+		}
+	})
+
+	t.Run("repeated page", func(t *testing.T) {
+		var offsets []string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Path == "/api/v3/projects/demo/work_packages" {
+				fmt.Fprint(w, openProjectCollectionJSON(1, 1, 100, 1234, "Implement validation command", "In progress", "", ""))
+				return
+			}
+			if r.URL.Path != "/api/v3/relations" {
+				t.Fatalf("unexpected path %q", r.URL.Path)
+			}
+			offsets = append(offsets, r.URL.Query().Get("offset"))
+			if len(offsets) > 3 {
+				t.Fatalf("repeated page did not stop, offsets %v", offsets)
+			}
+			fmt.Fprint(w, `{"_type":"Collection","pageSize":2,"_embedded":{"elements":[
+        {"id":7,"type":"precedes","_links":{"self":{"href":"/api/v3/relations/7"},"from":{"href":"/api/v3/work_packages/1234"},"to":{"href":"/api/v3/work_packages/1235"}}},
+        {"id":8,"type":"precedes","_links":{"self":{"href":"/api/v3/relations/8"},"from":{"href":"/api/v3/work_packages/1234"},"to":{"href":"/api/v3/work_packages/1236"}}}
+      ]}}`)
+		}))
+		defer server.Close()
+		result, err := app.NewOpenProjectImportService(stubLoader{ws: profile(server.URL)}).Import(context.Background(), app.OpenProjectImportRequest{
+			DryRun: true, Profile: "openproject.test", IncludeRelations: true, PageSize: 100,
+		})
+		if err != nil {
+			t.Fatalf("Import returned %v %#v", err, result.Errors)
+		}
+		if got := fmt.Sprint(offsets); got != "[1 2]" {
+			t.Fatalf("relation offsets = %s, want [1 2]", got)
+		}
+		if len(result.DependencyCandidates) != 2 {
+			t.Fatalf("dependencies = %d, want 2", len(result.DependencyCandidates))
+		}
+	})
+}

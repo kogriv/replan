@@ -934,27 +934,34 @@ func fetchOpenProjectCollection(ctx context.Context, client *http.Client, req op
 	}
 	var out openProjectCollection
 	loaded := 0
+	var pages openProjectPageCursor
 	for offset := 1; ; offset++ {
 		pageURL, err := openProjectPageURL(pageReq, offset, pageSize)
 		if err != nil {
 			return openProjectCollection{}, 0, &Diagnostic{Code: "openproject_url_error", Message: fmt.Sprintf("failed to build OpenProject URL: %v", err), Severity: "error"}
 		}
-		page, diag := fetchOpenProjectCollectionPage(ctx, client, pageReq, pageURL, token)
+		page, total, diag := fetchOpenProjectCollectionPage(ctx, client, pageReq, pageURL, token)
 		if diag != nil {
 			return openProjectCollection{}, loaded, diag
 		}
-		if offset == 1 {
+		loaded++
+		if loaded == 1 {
 			out = page
 			out.Embedded.Elements = nil
 			out.PageSize = pageSize
 		}
-		out.Embedded.Elements = append(out.Embedded.Elements, page.Embedded.Elements...)
-		loaded++
-		if page.Count == 0 || len(out.Embedded.Elements) >= page.Total {
+		appendPage, done := pages.decide(workPackagePageIDs(page.Embedded.Elements), total)
+		if appendPage {
+			out.Embedded.Elements = append(out.Embedded.Elements, page.Embedded.Elements...)
+		}
+		if done {
 			break
 		}
 	}
 	out.Count = len(out.Embedded.Elements)
+	if pages.total != nil {
+		out.Total = *pages.total
+	}
 	return out, loaded, nil
 }
 
@@ -1023,7 +1030,7 @@ func fetchOpenProjectWorkPackage(ctx context.Context, client *http.Client, req o
 	return wp, nil
 }
 
-func fetchOpenProjectCollectionPage(ctx context.Context, client *http.Client, req openProjectAPIRequest, pageURL string, token string) (openProjectCollection, *Diagnostic) {
+func fetchOpenProjectCollectionPage(ctx context.Context, client *http.Client, req openProjectAPIRequest, pageURL string, token string) (openProjectCollection, *int, *Diagnostic) {
 	return fetchOpenProjectPage[openProjectCollection](ctx, client, req, pageURL, token, "", "collection")
 }
 
@@ -1043,37 +1050,41 @@ func fetchOpenProjectTimeEntries(ctx context.Context, client *http.Client, req o
 	}
 	var out []openProjectTimeEntry
 	pagesLoaded := 0
+	var pages openProjectPageCursor
 	for offset := 1; ; offset++ {
 		pageURL, err := openProjectTimeEntriesURL(req, offset, pageSize)
 		if err != nil {
 			return nil, pagesLoaded, &Diagnostic{Code: "openproject_url_error", Message: fmt.Sprintf("failed to build OpenProject time entries URL: %v", err), Severity: "error"}
 		}
-		page, diag := fetchOpenProjectTimeEntryPage(ctx, client, req, pageURL, token)
+		page, total, diag := fetchOpenProjectTimeEntryPage(ctx, client, req, pageURL, token)
 		if diag != nil {
 			return nil, pagesLoaded, diag
 		}
-		for _, entry := range page.Embedded.Elements {
-			if len(workPackageHrefs) == 0 || workPackageHrefs[entry.Links.Entity.Href] {
-				out = append(out, entry)
+		pagesLoaded++
+		appendPage, done := pages.decide(timeEntryPageIDs(page.Embedded.Elements), total)
+		if appendPage {
+			for _, entry := range page.Embedded.Elements {
+				if len(workPackageHrefs) == 0 || workPackageHrefs[entry.Links.Entity.Href] {
+					out = append(out, entry)
+				}
 			}
 		}
-		pagesLoaded++
-		if page.Count == 0 || offset*pageSize >= page.Total {
+		if done {
 			break
 		}
 	}
 	return out, pagesLoaded, nil
 }
 
-func fetchOpenProjectTimeEntryPage(ctx context.Context, client *http.Client, req openProjectAPIRequest, pageURL string, token string) (openProjectTimeEntryCollection, *Diagnostic) {
+func fetchOpenProjectTimeEntryPage(ctx context.Context, client *http.Client, req openProjectAPIRequest, pageURL string, token string) (openProjectTimeEntryCollection, *int, *Diagnostic) {
 	return fetchOpenProjectPage[openProjectTimeEntryCollection](ctx, client, req, pageURL, token, "time entries ", "time entries")
 }
 
-func fetchOpenProjectPage[T any](ctx context.Context, client *http.Client, req openProjectAPIRequest, pageURL, token, requestLabel, responseLabel string) (T, *Diagnostic) {
+func fetchOpenProjectPage[T any](ctx context.Context, client *http.Client, req openProjectAPIRequest, pageURL, token, requestLabel, responseLabel string) (T, *int, *Diagnostic) {
 	var zero T
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, nil)
 	if err != nil {
-		return zero, &Diagnostic{Code: "openproject_request_error", Message: fmt.Sprintf("failed to build OpenProject %srequest: %v", requestLabel, err), Severity: "error"}
+		return zero, nil, &Diagnostic{Code: "openproject_request_error", Message: fmt.Sprintf("failed to build OpenProject %srequest: %v", requestLabel, err), Severity: "error"}
 	}
 	httpReq.SetBasicAuth("apikey", token)
 	httpReq.Header.Set("Accept", "application/json")
@@ -1081,19 +1092,111 @@ func fetchOpenProjectPage[T any](ctx context.Context, client *http.Client, req o
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		if diag := openProjectRedirectDiagnostic(err); diag != nil {
-			return zero, diag
+			return zero, nil, diag
 		}
-		return zero, &Diagnostic{Code: "openproject_network_error", Message: fmt.Sprintf("OpenProject %srequest failed: %v", requestLabel, err), Severity: "error"}
+		return zero, nil, &Diagnostic{Code: "openproject_network_error", Message: fmt.Sprintf("OpenProject %srequest failed: %v", requestLabel, err), Severity: "error"}
 	}
 	defer resp.Body.Close()
 	if diag := openProjectHTTPStatusDiagnostic(resp); diag != nil {
-		return zero, diag
+		return zero, nil, diag
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return zero, nil, &Diagnostic{Code: "openproject_malformed_response", Message: fmt.Sprintf("failed to read OpenProject %s response: %v", responseLabel, err), Severity: "error"}
 	}
 	var collection T
-	if err := json.NewDecoder(resp.Body).Decode(&collection); err != nil {
-		return zero, &Diagnostic{Code: "openproject_malformed_response", Message: fmt.Sprintf("failed to parse OpenProject %s response: %v", responseLabel, err), Severity: "error"}
+	if err := json.Unmarshal(body, &collection); err != nil {
+		return zero, nil, &Diagnostic{Code: "openproject_malformed_response", Message: fmt.Sprintf("failed to parse OpenProject %s response: %v", responseLabel, err), Severity: "error"}
 	}
-	return collection, nil
+	var meta struct {
+		Total *int `json:"total"`
+	}
+	if err := json.Unmarshal(body, &meta); err != nil {
+		return zero, nil, &Diagnostic{Code: "openproject_malformed_response", Message: fmt.Sprintf("failed to parse OpenProject %s total: %v", responseLabel, err), Severity: "error"}
+	}
+	return collection, meta.Total, nil
+}
+
+// openProjectPageCursor walks an OpenProject collection by the items a page
+// actually returned. Offset stays the 1-based page number. A page ends the
+// walk when it is empty, when every item was already read, or when a stated
+// positive total has been reached. A missing total, or a total of 0 beside a
+// non-empty page, is not a reason to stop.
+type openProjectPageCursor struct {
+	seen  map[string]struct{}
+	read  int
+	total *int
+}
+
+func (c *openProjectPageCursor) decide(ids []string, total *int) (appendPage bool, done bool) {
+	if total != nil && *total > 0 {
+		c.total = total
+	}
+	if len(ids) == 0 {
+		return false, true
+	}
+	if c.seen == nil {
+		c.seen = map[string]struct{}{}
+	}
+	fresh := false
+	for _, id := range ids {
+		if _, ok := c.seen[id]; !ok {
+			fresh = true
+			break
+		}
+	}
+	if !fresh {
+		return false, true
+	}
+	for _, id := range ids {
+		c.seen[id] = struct{}{}
+	}
+	c.read += len(ids)
+	if c.total != nil && c.read >= *c.total {
+		return true, true
+	}
+	return true, false
+}
+
+func openProjectElementID(id int, href string) string {
+	if id != 0 {
+		return strconv.Itoa(id)
+	}
+	if href != "" {
+		return href
+	}
+	return ""
+}
+
+func workPackagePageIDs(elements []openProjectWorkPackage) []string {
+	ids := make([]string, 0, len(elements))
+	for i, wp := range elements {
+		ids = append(ids, pageElementID(openProjectElementID(wp.ID, wp.Links.Self.Href), i))
+	}
+	return ids
+}
+
+func timeEntryPageIDs(elements []openProjectTimeEntry) []string {
+	ids := make([]string, 0, len(elements))
+	for i, entry := range elements {
+		ids = append(ids, pageElementID(openProjectElementID(entry.ID, entry.Links.Self.Href), i))
+	}
+	return ids
+}
+
+func relationPageIDs(elements []openProjectRelation) []string {
+	ids := make([]string, 0, len(elements))
+	for i, relation := range elements {
+		ids = append(ids, pageElementID(openProjectElementID(relation.ID, relation.Links.Self.Href), i))
+	}
+	return ids
+}
+
+func pageElementID(id string, index int) string {
+	if id != "" {
+		return id
+	}
+	return fmt.Sprintf("index:%d", index)
 }
 
 func openProjectRedirectDiagnostic(err error) *Diagnostic {
@@ -1122,31 +1225,35 @@ func fetchOpenProjectRelations(ctx context.Context, client *http.Client, req ope
 	}
 	var out []openProjectRelation
 	pagesLoaded := 0
+	var pages openProjectPageCursor
 	for offset := 1; ; offset++ {
 		pageURL, err := openProjectRelationsURL(req, offset, pageSize)
 		if err != nil {
 			return nil, pagesLoaded, &Diagnostic{Code: "openproject_url_error", Message: fmt.Sprintf("failed to build OpenProject relations URL: %v", err), Severity: "error"}
 		}
-		page, diag := fetchOpenProjectRelationPage(ctx, client, req, pageURL, token)
+		page, total, diag := fetchOpenProjectRelationPage(ctx, client, req, pageURL, token)
 		if diag != nil {
 			return nil, pagesLoaded, diag
 		}
-		for _, relation := range page.Embedded.Elements {
-			fromID := lastPathSegment(relation.Links.From.Href)
-			toID := lastPathSegment(relation.Links.To.Href)
-			if len(workPackageIDs) == 0 || workPackageIDs[fromID] || workPackageIDs[toID] {
-				out = append(out, relation)
+		pagesLoaded++
+		appendPage, done := pages.decide(relationPageIDs(page.Embedded.Elements), total)
+		if appendPage {
+			for _, relation := range page.Embedded.Elements {
+				fromID := lastPathSegment(relation.Links.From.Href)
+				toID := lastPathSegment(relation.Links.To.Href)
+				if len(workPackageIDs) == 0 || workPackageIDs[fromID] || workPackageIDs[toID] {
+					out = append(out, relation)
+				}
 			}
 		}
-		pagesLoaded++
-		if page.Count == 0 || offset*pageSize >= page.Total {
+		if done {
 			break
 		}
 	}
 	return out, pagesLoaded, nil
 }
 
-func fetchOpenProjectRelationPage(ctx context.Context, client *http.Client, req openProjectAPIRequest, pageURL string, token string) (openProjectRelationCollection, *Diagnostic) {
+func fetchOpenProjectRelationPage(ctx context.Context, client *http.Client, req openProjectAPIRequest, pageURL string, token string) (openProjectRelationCollection, *int, *Diagnostic) {
 	return fetchOpenProjectPage[openProjectRelationCollection](ctx, client, req, pageURL, token, "relations ", "relations")
 }
 
