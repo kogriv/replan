@@ -9615,7 +9615,7 @@ tasks:
     title: Clear leftover remaining on consumed demands
     description: Found by the 2026-12-02 focused audit (docs/audit/replan-focused-audit-2026-12-02.md). Five consumed demands still store a positive remaining_amount, and consumed demands still count as load. Set those remainings to zero with actual set-remaining. Reject a consumed demand whose recorded remaining is not zero. Leave consumed demands that omit remaining_amount alone, because an omitted remainder already reads as zero.
     type: implementation
-    tracking_status: not_started
+    tracking_status: review_ready
     planned_start: "2026-12-02"
     planned_finish: "2026-12-02"
     assignee_hint:

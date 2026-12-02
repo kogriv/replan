@@ -2632,7 +2632,7 @@ resource_demands:
     role: maintainer
     unit: hours
     planned_amount: 2.5
-    remaining_amount: 2.5
+    remaining_amount: 0
     criticality: required
     status: consumed
   - id: resource_demand.wiki-api-live-deployment.agent
@@ -2646,7 +2646,7 @@ resource_demands:
     role: implementation_agent
     unit: agent_hours
     planned_amount: 3
-    remaining_amount: 0.5
+    remaining_amount: 0
     criticality: required
     status: consumed
   - id: resource_demand.wiki-api-live-deployment.local-dev
@@ -2890,7 +2890,7 @@ resource_demands:
     role: maintainer
     unit: hours
     planned_amount: 1
-    remaining_amount: 1
+    remaining_amount: 0
     criticality: required
     status: consumed
   - id: resource_demand.select-next-product-slice-from-replan-reports.maintainer
@@ -2904,7 +2904,7 @@ resource_demands:
     role: maintainer
     unit: hours
     planned_amount: 2
-    remaining_amount: 0.5
+    remaining_amount: 0
     criticality: required
     status: consumed
   - id: resource_demand.select-next-product-slice-from-replan-reports.agent
@@ -3142,7 +3142,7 @@ resource_demands:
     role: maintainer
     unit: hours
     planned_amount: 1.5
-    remaining_amount: 1.5
+    remaining_amount: 0
     criticality: required
     status: consumed
   - id: resource_demand.add-wiki-api-page-delete.review

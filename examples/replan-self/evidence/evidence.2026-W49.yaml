@@ -357,3 +357,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.write-lock-flag-value
+  - id: evidence.self.start-consumed-demand-remaining
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T15:24:18+07:00"
+    confidence: observed
+    summary: The maintainer asked to clear the five consumed demands that still carry a remainder, and to reject that state afterwards. The five remainders were set to zero together.
+    targets:
+      - kind: task
+        id: task.self.consumed-demand-remaining
+  - id: evidence.self.consumed-demand-remaining-ready
+    type: agent_observation
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-02T15:37:42+07:00"
+    confidence: observed
+    summary: Verified the consumed remainders. The five leftover amounts are zero. A consumed demand that still records a remainder is rejected, while an omitted remainder stays zero. go test ./... and go vet passed.
+    targets:
+      - kind: task
+        id: task.self.consumed-demand-remaining
