@@ -308,3 +308,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.session-helper-subagent-transcripts
+  - id: evidence.self.ack-scenario-status-gate-ci-overrun
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-02T13:22:02+07:00"
+    confidence: observed
+    summary: 'Maintainer confirmed the CI overrun on the already accepted scenario approval gate: 14 billable minutes against a plan of 10. CI measured from GitHub Actions runs 45358790586: 14 billable minutes.'
+    targets:
+      - kind: task
+        id: task.self.scenario-status-gate
