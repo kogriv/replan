@@ -115,8 +115,62 @@ func pathInsideProject(projectPath, outputPath string) bool {
 	if err != nil {
 		return false
 	}
-	rel, err := filepath.Rel(projectAbs, outputAbs)
+	projectResolved := resolvePathWithExistingAncestor(projectAbs)
+	outputResolved := resolvePathWithExistingAncestor(outputAbs)
+	rel, err := filepath.Rel(projectResolved, outputResolved)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// resolvePathWithExistingAncestor follows symlinks through the nearest
+// existing ancestor and rejoins any suffix that the write has not created
+// yet. A dangling link is read directly so its target still counts. A path
+// that cannot be resolved stays lexical, so an unreadable component does not
+// hide a path that is already inside the project by name.
+func resolvePathWithExistingAncestor(path string) string {
+	return resolvePathWithExistingAncestorDepth(filepath.Clean(path), 0)
+}
+
+func resolvePathWithExistingAncestorDepth(cleaned string, depth int) string {
+	if depth > 64 {
+		return cleaned
+	}
+	var missing []string
+	current := cleaned
+	for {
+		info, err := os.Lstat(current)
+		if err == nil {
+			if resolved, evalErr := filepath.EvalSymlinks(current); evalErr == nil {
+				return joinMissing(resolved, missing)
+			}
+			if info.Mode()&os.ModeSymlink != 0 {
+				target, readErr := os.Readlink(current)
+				if readErr != nil {
+					return cleaned
+				}
+				if !filepath.IsAbs(target) {
+					target = filepath.Join(filepath.Dir(current), target)
+				}
+				return resolvePathWithExistingAncestorDepth(joinMissing(target, missing), depth+1)
+			}
+			return cleaned
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return cleaned
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return cleaned
+		}
+		missing = append(missing, filepath.Base(current))
+		current = parent
+	}
+}
+
+func joinMissing(resolved string, missing []string) string {
+	for i := len(missing) - 1; i >= 0; i-- {
+		resolved = filepath.Join(resolved, missing[i])
+	}
+	return filepath.Clean(resolved)
 }
 
 // parseCommandFlags keeps flag package output on the channel that matches the
