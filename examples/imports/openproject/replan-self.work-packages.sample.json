@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 328,
-  "count": 328,
+  "total": 329,
+  "count": 329,
   "_embedded": {
     "elements": [
       {
@@ -9509,6 +9509,35 @@
           },
           "status": {
             "title": "New"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2429,
+        "subject": "Prepare the RePlan v0.6.0 release candidate",
+        "description": {
+          "raw": "Prepare and verify a local prerelease build and agent kits, draft consumer-facing compatibility and release notes, and report readiness. Do not tag, publish, or install the candidate on consumer projects without separate operator approval."
+        },
+        "status": {
+          "name": "In progress"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0.17H",
+        "spentTime": "PT0H",
+        "startDate": "2026-12-04",
+        "dueDate": "2026-12-04",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2429"
+          },
+          "status": {
+            "title": "In progress"
           },
           "assignee": {
             "href": "/api/v3/users/101",

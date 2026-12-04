@@ -9639,3 +9639,27 @@ tasks:
         object_type: work_package
         object_id: "2428"
         url: https://op.example.internal/work_packages/2428
+  - id: task.self.prepare-release-v0-6-0
+    title: Prepare the RePlan v0.6.0 release candidate
+    description: Prepare and verify a local prerelease build and agent kits, draft consumer-facing compatibility and release notes, and report readiness. Do not tag, publish, or install the candidate on consumer projects without separate operator approval.
+    type: release
+    tracking_status: in_progress
+    planned_start: "2026-12-04"
+    planned_finish: "2026-12-04"
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.prepare-release-v0-6-0.codex
+      - kind: resource_demand
+        id: resource_demand.prepare-release-v0-6-0.maintainer
+      - kind: resource_demand
+        id: resource_demand.prepare-release-v0-6-0.local-dev
+    tags:
+      - release
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2429"
+        url: https://op.example.internal/work_packages/2429

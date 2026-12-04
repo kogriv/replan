@@ -665,3 +665,5 @@ current_plan:
       id: task.self.write-lock-flag-value
     - kind: task
       id: task.self.consumed-demand-remaining
+    - kind: task
+      id: task.self.prepare-release-v0-6-0
