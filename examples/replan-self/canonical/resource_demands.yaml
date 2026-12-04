@@ -20459,7 +20459,7 @@ resource_demands:
     role: codex
     unit: agent_hours
     planned_amount: 0.5
-    remaining_amount: 0.5
+    remaining_amount: 0
     criticality: required
     status: active
   - id: resource_demand.prepare-release-v0-6-0.maintainer
@@ -20487,6 +20487,6 @@ resource_demands:
     role: local-dev
     unit: concurrent_slots
     planned_amount: 1
-    remaining_amount: 1
+    remaining_amount: 0
     criticality: required
     status: active

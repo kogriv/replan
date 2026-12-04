@@ -555,3 +555,25 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.accept-consumed-demand-remaining
+  - id: actual.self-prepare-release-v0-6-0.ai-codex-local.20261204T1544340700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.prepare-release-v0-6-0
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.prepare-release-v0-6-0.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.15
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-04T15:44:34+07:00"
+    status_date: "2026-12-04"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.prepare-release-v0-6-0-ready

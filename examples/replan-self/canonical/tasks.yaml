@@ -9643,7 +9643,7 @@ tasks:
     title: Prepare the RePlan v0.6.0 release candidate
     description: Prepare and verify a local prerelease build and agent kits, draft consumer-facing compatibility and release notes, and report readiness. Do not tag, publish, or install the candidate on consumer projects without separate operator approval.
     type: release
-    tracking_status: in_progress
+    tracking_status: review_ready
     planned_start: "2026-12-04"
     planned_finish: "2026-12-04"
     assignee_hint:

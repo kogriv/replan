@@ -9523,7 +9523,7 @@
           "raw": "Prepare and verify a local prerelease build and agent kits, draft consumer-facing compatibility and release notes, and report readiness. Do not tag, publish, or install the candidate on consumer projects without separate operator approval."
         },
         "status": {
-          "name": "In progress"
+          "name": "Developed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -9537,7 +9537,7 @@
             "href": "/api/v3/work_packages/2429"
           },
           "status": {
-            "title": "In progress"
+            "title": "Developed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

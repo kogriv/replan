@@ -428,3 +428,13 @@ evidence:
     targets:
       - kind: task
         id: task.self.prepare-release-v0-6-0
+  - id: evidence.self.prepare-release-v0-6-0-ready
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-04T15:44:34+07:00"
+    summary: 'Built local candidate v0.6.0-rc.1 from clean commit 7325077 with Go 1.24.1; all Go tests, six distribution archive checksums, three agent kit checksums, 58 Linux kit checks and 11 Windows static checks passed. Draft compatibility notes were prepared. Windows runtime, tagging and release publication were not done. Overlay publication pending: the existing SSH agent could not sign for the deployment key; OpenProject API sync worked.'
+    targets:
+      - kind: task
+        id: task.self.prepare-release-v0-6-0
