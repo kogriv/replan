@@ -1,0 +1,37 @@
+baseline:
+  id: baseline.2026-12-10.publish-release-v0-6-0
+  name: Publish RePlan v0.6.0
+  scope: tasks
+  created_at: "2026-12-10T19:34:50+07:00"
+  approved_at: "2026-12-10T19:34:50+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  status_date: "2026-12-10"
+  included_tasks:
+    - kind: task
+      id: task.self.publish-release-v0-6-0
+      planned_start: "2026-12-10"
+      planned_finish: "2026-12-10"
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.publish-release-v0-6-0.codex
+      task: task.self.publish-release-v0-6-0
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 1
+    - kind: resource_demand
+      id: resource_demand.publish-release-v0-6-0.ci
+      task: task.self.publish-release-v0-6-0
+      resource: resource.ci.github-actions
+      unit: ci_minutes
+      planned_amount: 30
+    - kind: resource_demand
+      id: resource_demand.publish-release-v0-6-0.local-dev
+      task: task.self.publish-release-v0-6-0
+      resource: resource.environment.local-dev
+      unit: concurrent_slots
+      planned_amount: 1
+  seal:
+    algorithm: sha256
+    digest: 78edb22822271b133f8b9ac572394b0d4931c13f675eb86f927c71ee16e82dea

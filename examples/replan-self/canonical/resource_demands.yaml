@@ -20461,7 +20461,7 @@ resource_demands:
     planned_amount: 0.5
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.prepare-release-v0-6-0.maintainer
     task_ref:
       kind: task
@@ -20473,9 +20473,9 @@ resource_demands:
     role: maintainer
     unit: hours
     planned_amount: 0.17
-    remaining_amount: 0.17
+    remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.prepare-release-v0-6-0.local-dev
     task_ref:
       kind: task
@@ -20488,5 +20488,47 @@ resource_demands:
     unit: concurrent_slots
     planned_amount: 1
     remaining_amount: 0
+    criticality: required
+    status: consumed
+  - id: resource_demand.publish-release-v0-6-0.codex
+    task_ref:
+      kind: task
+      id: task.self.publish-release-v0-6-0
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 1
+    remaining_amount: 1
+    criticality: required
+    status: active
+  - id: resource_demand.publish-release-v0-6-0.ci
+    task_ref:
+      kind: task
+      id: task.self.publish-release-v0-6-0
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    resource_class: service_quota
+    role: ci
+    unit: ci_minutes
+    planned_amount: 30
+    remaining_amount: 30
+    criticality: required
+    status: active
+  - id: resource_demand.publish-release-v0-6-0.local-dev
+    task_ref:
+      kind: task
+      id: task.self.publish-release-v0-6-0
+    resource_ref:
+      kind: resource
+      id: resource.environment.local-dev
+    resource_class: environment
+    role: local-dev
+    unit: concurrent_slots
+    planned_amount: 1
+    remaining_amount: 1
     criticality: required
     status: active

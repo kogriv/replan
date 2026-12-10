@@ -667,3 +667,5 @@ current_plan:
       id: task.self.consumed-demand-remaining
     - kind: task
       id: task.self.prepare-release-v0-6-0
+    - kind: task
+      id: task.self.publish-release-v0-6-0

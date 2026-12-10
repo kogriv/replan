@@ -1985,3 +1985,9 @@ openproject_private_bindings:
         object_type: work_package
         object_id: "2429"
         url: https://op.example.internal/work_packages/2429
+    - replan_task_id: task.self.publish-release-v0-6-0
+      source_ref:
+        source: openproject
+        object_type: work_package
+        object_id: "2430"
+        url: https://op.example.internal/work_packages/2430
