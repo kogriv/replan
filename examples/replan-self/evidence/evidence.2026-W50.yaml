@@ -33,3 +33,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.publish-release-v0-6-0
+  - id: evidence.self.accept-publish-release-v0-6-0
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-10T21:14:48+07:00"
+    confidence: observed
+    summary: Maintainer accepted the completed v0.6.0 publication. The 19 CI job minutes are already recorded; no additional review time was stated.
+    targets:
+      - kind: task
+        id: task.self.publish-release-v0-6-0
+  - id: evidence.self.verify-release-v0-6-0-consumer-upgrade-ready
+    type: agent_observation
+    url: https://github.com/kogriv/replan/releases/tag/v0.6.0
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-10T21:24:36+07:00"
+    summary: Verified the published kit beside the previous release on copies of a consumer plan. Validation and baseline estimate comparisons agreed. Differences in weekly load reconciled to undated demands. Verified the explicit scenario approval gate and a subsequent apply preview. Both versions blocked the date push preview with the same live drift diagnostics. The consumer was notified; no live plan, kit or work package was modified.
+    targets:
+      - kind: task
+        id: task.self.verify-release-v0-6-0-consumer-upgrade

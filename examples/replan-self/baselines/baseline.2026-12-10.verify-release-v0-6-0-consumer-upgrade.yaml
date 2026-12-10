@@ -1,0 +1,30 @@
+baseline:
+  id: baseline.2026-12-10.verify-release-v0-6-0-consumer-upgrade
+  name: Verify the RePlan v0.6.0 consumer upgrade on a copy
+  scope: tasks
+  created_at: "2026-12-10T21:17:56+07:00"
+  approved_at: "2026-12-10T21:17:56+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.verify-release-v0-6-0-consumer-upgrade
+      planned_start: "2026-12-10"
+      planned_finish: "2026-12-10"
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.verify-release-v0-6-0-consumer-upgrade.codex
+      task: task.self.verify-release-v0-6-0-consumer-upgrade
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 0.75
+    - kind: resource_demand
+      id: resource_demand.verify-release-v0-6-0-consumer-upgrade.local-dev
+      task: task.self.verify-release-v0-6-0-consumer-upgrade
+      resource: resource.environment.local-dev
+      unit: concurrent_slots
+      planned_amount: 1
+  seal:
+    algorithm: sha256
+    digest: c1d7739a71392fd9cf7b1a4ffa9589ae7a0623c531e90220df58a7d3870ed897

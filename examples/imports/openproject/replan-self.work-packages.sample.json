@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 330,
-  "count": 330,
+  "total": 331,
+  "count": 331,
   "_embedded": {
     "elements": [
       {
@@ -9564,6 +9564,35 @@
         "_links": {
           "self": {
             "href": "/api/v3/work_packages/2430"
+          },
+          "status": {
+            "title": "In progress"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2431,
+        "subject": "Verify the RePlan v0.6.0 consumer upgrade on a copy",
+        "description": {
+          "raw": "Compare the installed and published agent kits against the same snapshot of an existing consumer plan. Verify plan validation, workload, scenario approval and a read-only OpenProject preview. Do not change the live plan, installed kit, credentials, or work packages. Report compatibility changes and a go/no-go for a separately approved switch."
+        },
+        "status": {
+          "name": "In progress"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "2026-12-10",
+        "dueDate": "2026-12-10",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2431"
           },
           "status": {
             "title": "In progress"

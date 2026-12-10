@@ -669,3 +669,5 @@ current_plan:
       id: task.self.prepare-release-v0-6-0
     - kind: task
       id: task.self.publish-release-v0-6-0
+    - kind: task
+      id: task.self.verify-release-v0-6-0-consumer-upgrade
