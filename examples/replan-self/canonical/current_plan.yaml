@@ -675,3 +675,5 @@ current_plan:
       id: task.self.prepare-release-v0-6-0-consumer-cutover
     - kind: task
       id: task.self.classify-openproject-date-writeback-blockers
+    - kind: task
+      id: task.self.prove-openproject-relates-date-independence

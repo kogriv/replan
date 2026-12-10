@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 333,
-  "count": 333,
+  "total": 334,
+  "count": 334,
   "_embedded": {
     "elements": [
       {
@@ -9654,6 +9654,35 @@
           },
           "status": {
             "title": "In progress"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2434,
+        "subject": "Verify informational relations on a disposable OpenProject instance",
+        "description": {
+          "raw": "On an isolated supported OpenProject version with synthetic work packages, verify that date writes using the same API fields as RePlan do not move a package solely through a relates link. Compare with an automatic predecessor/successor positive control. Record the version and limits, including scheduling modes and mixed or unrecognized links. Propose a separate policy decision; keep the existing date-write gate and live projects untouched."
+        },
+        "status": {
+          "name": "New"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "2026-12-11",
+        "dueDate": "2026-12-11",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2434"
+          },
+          "status": {
+            "title": "New"
           },
           "assignee": {
             "href": "/api/v3/users/101",
