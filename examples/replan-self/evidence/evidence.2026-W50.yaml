@@ -94,3 +94,14 @@ evidence:
     targets:
       - kind: task
         id: task.self.prepare-release-v0-6-0-consumer-cutover
+  - id: evidence.self.classify-openproject-date-writeback-blockers-ready
+    type: agent_observation
+    url: https://github.com/kogriv/replan/actions/runs/48586194613
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-10T23:05:54+07:00"
+    summary: Delegated implementation 4decbae adds grouped date-push diagnostics while retaining every existing write blocker. A localhost fixture with one informational relation and a pending date change returned exit 11 and sent no PATCH. All 28 targeted tests, Go tests, MVP smoke and CI passed. CI used 16 rounded job minutes; the executor transcript measured 0.07 agent hours, excluding coordinator work. The separate runtime proof is planned before considering any change to the gate. No plugin deployment, consumer update or live date write occurred.
+    targets:
+      - kind: task
+        id: task.self.classify-openproject-date-writeback-blockers

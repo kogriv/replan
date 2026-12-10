@@ -21,3 +21,47 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.publish-release-v0-6-0-ready
+  - id: actual.self-classify-openproject-date-writeback-blockers.ci-github-actions.20261210T2305540700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.classify-openproject-date-writeback-blockers
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.classify-openproject-date-writeback-blockers.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 16
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-10T23:05:54+07:00"
+    status_date: "2026-12-10"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.classify-openproject-date-writeback-blockers-ready
+  - id: actual.self-classify-openproject-date-writeback-blockers.ai-codex-local.20261210T2305540700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.classify-openproject-date-writeback-blockers
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.classify-openproject-date-writeback-blockers.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.07
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-10T23:05:54+07:00"
+    status_date: "2026-12-10"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.classify-openproject-date-writeback-blockers-ready
