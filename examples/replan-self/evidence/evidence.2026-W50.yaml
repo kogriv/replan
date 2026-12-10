@@ -1,0 +1,11 @@
+evidence:
+  - id: evidence.self.prepare-release-v0-6-0-windows-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-10T19:28:23+07:00"
+    summary: 'Verified the local v0.6.0-rc.1 Windows agent kit: archive checksum matched and all 10 Git Bash runtime checks passed, including validation, workload, scenario approval and apply, and listing two sanitized OpenProject fixture cards. Refreshed and verified the live self-dogfood overlay. Maintainer acceptance and release publication remain separate decisions.'
+    targets:
+      - kind: task
+        id: task.self.prepare-release-v0-6-0
