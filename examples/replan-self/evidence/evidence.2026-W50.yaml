@@ -81,3 +81,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.prepare-release-v0-6-0-consumer-cutover
+  - id: evidence.self.accept-prepare-release-v0-6-0-consumer-cutover
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-10T22:44:02+07:00"
+    confidence: observed
+    summary: Maintainer accepted the completed cutover preparation and approved work on date-push diagnostics. This is not authorization to unpause the consumer, switch its kit or write dates.
+    targets:
+      - kind: task
+        id: task.self.prepare-release-v0-6-0-consumer-cutover

@@ -673,3 +673,5 @@ current_plan:
       id: task.self.verify-release-v0-6-0-consumer-upgrade
     - kind: task
       id: task.self.prepare-release-v0-6-0-consumer-cutover
+    - kind: task
+      id: task.self.classify-openproject-date-writeback-blockers

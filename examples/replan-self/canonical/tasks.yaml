@@ -9714,7 +9714,7 @@ tasks:
     title: Prepare the RePlan v0.6.0 consumer cutover
     description: Coordinate a fresh consumer plan snapshot and read-only OpenProject drift check. Prepare and verify a runbook patch for explicit scenario approval. Prepare a reversible cutover checklist and keep date write-back blocked until reviewed separately. Do not edit the paused consumer checkout, switch the installed kit, or mutate the live plan or OpenProject.
     type: validation
-    tracking_status: review_ready
+    tracking_status: accepted
     planned_start: "2026-12-10"
     planned_finish: "2026-12-10"
     assignee_hint:
@@ -9733,3 +9733,28 @@ tasks:
         object_type: work_package
         object_id: "2432"
         url: https://op.example.internal/work_packages/2432
+  - id: task.self.classify-openproject-date-writeback-blockers
+    title: Classify OpenProject date write-back blockers
+    description: Group date-push blockers so informational links, scheduling dependencies, work-package integrity and unknown failures are understandable. Keep the existing write gate and response contract intact. Test the classification and unchanged write guard using sanitized fixtures. Record criteria for a separately reviewed policy change.
+    type: implementation
+    tracking_status: in_progress
+    planned_start: "2026-12-10"
+    planned_finish: "2026-12-10"
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.classify-openproject-date-writeback-blockers.codex
+      - kind: resource_demand
+        id: resource_demand.classify-openproject-date-writeback-blockers.ci
+      - kind: resource_demand
+        id: resource_demand.classify-openproject-date-writeback-blockers.local-dev
+    tags:
+      - openproject
+      - agent-kit
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2433"
+        url: https://op.example.internal/work_packages/2433

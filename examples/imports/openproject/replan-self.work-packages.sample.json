@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 332,
-  "count": 332,
+  "total": 333,
+  "count": 333,
   "_embedded": {
     "elements": [
       {
@@ -9622,6 +9622,35 @@
         "_links": {
           "self": {
             "href": "/api/v3/work_packages/2432"
+          },
+          "status": {
+            "title": "In progress"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2433,
+        "subject": "Classify OpenProject date write-back blockers",
+        "description": {
+          "raw": "Group date-push blockers so informational links, scheduling dependencies, work-package integrity and unknown failures are understandable. Keep the existing write gate and response contract intact. Test the classification and unchanged write guard using sanitized fixtures. Record criteria for a separately reviewed policy change."
+        },
+        "status": {
+          "name": "In progress"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "2026-12-10",
+        "dueDate": "2026-12-10",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2433"
           },
           "status": {
             "title": "In progress"

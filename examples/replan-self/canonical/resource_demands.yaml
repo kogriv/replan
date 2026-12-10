@@ -20573,7 +20573,7 @@ resource_demands:
     planned_amount: 0.5
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.prepare-release-v0-6-0-consumer-cutover.local-dev
     task_ref:
       kind: task
@@ -20586,5 +20586,47 @@ resource_demands:
     unit: concurrent_slots
     planned_amount: 1
     remaining_amount: 0
+    criticality: required
+    status: consumed
+  - id: resource_demand.classify-openproject-date-writeback-blockers.codex
+    task_ref:
+      kind: task
+      id: task.self.classify-openproject-date-writeback-blockers
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 0.75
+    remaining_amount: 0.75
+    criticality: required
+    status: active
+  - id: resource_demand.classify-openproject-date-writeback-blockers.ci
+    task_ref:
+      kind: task
+      id: task.self.classify-openproject-date-writeback-blockers
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    resource_class: service_quota
+    role: ci
+    unit: ci_minutes
+    planned_amount: 25
+    remaining_amount: 25
+    criticality: required
+    status: active
+  - id: resource_demand.classify-openproject-date-writeback-blockers.local-dev
+    task_ref:
+      kind: task
+      id: task.self.classify-openproject-date-writeback-blockers
+    resource_ref:
+      kind: resource
+      id: resource.environment.local-dev
+    resource_class: environment
+    role: local-dev
+    unit: concurrent_slots
+    planned_amount: 1
+    remaining_amount: 1
     criticality: required
     status: active
