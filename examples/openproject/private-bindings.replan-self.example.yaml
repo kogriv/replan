@@ -1997,3 +1997,9 @@ openproject_private_bindings:
         object_type: work_package
         object_id: "2431"
         url: https://op.example.internal/work_packages/2431
+    - replan_task_id: task.self.prepare-release-v0-6-0-consumer-cutover
+      source_ref:
+        source: openproject
+        object_type: work_package
+        object_id: "2432"
+        url: https://op.example.internal/work_packages/2432

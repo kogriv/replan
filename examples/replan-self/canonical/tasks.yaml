@@ -9691,7 +9691,7 @@ tasks:
     title: Verify the RePlan v0.6.0 consumer upgrade on a copy
     description: Compare the installed and published agent kits against the same snapshot of an existing consumer plan. Verify plan validation, workload, scenario approval and a read-only OpenProject preview. Do not change the live plan, installed kit, credentials, or work packages. Report compatibility changes and a go/no-go for a separately approved switch.
     type: validation
-    tracking_status: review_ready
+    tracking_status: accepted
     planned_start: "2026-12-10"
     planned_finish: "2026-12-10"
     assignee_hint:
@@ -9710,3 +9710,26 @@ tasks:
         object_type: work_package
         object_id: "2431"
         url: https://op.example.internal/work_packages/2431
+  - id: task.self.prepare-release-v0-6-0-consumer-cutover
+    title: Prepare the RePlan v0.6.0 consumer cutover
+    description: Coordinate a fresh consumer plan snapshot and read-only OpenProject drift check. Prepare and verify a runbook patch for explicit scenario approval. Prepare a reversible cutover checklist and keep date write-back blocked until reviewed separately. Do not edit the paused consumer checkout, switch the installed kit, or mutate the live plan or OpenProject.
+    type: validation
+    tracking_status: review_ready
+    planned_start: "2026-12-10"
+    planned_finish: "2026-12-10"
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.prepare-release-v0-6-0-consumer-cutover.codex
+      - kind: resource_demand
+        id: resource_demand.prepare-release-v0-6-0-consumer-cutover.local-dev
+    tags:
+      - release
+      - agent-kit
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2432"
+        url: https://op.example.internal/work_packages/2432

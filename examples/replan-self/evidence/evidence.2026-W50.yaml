@@ -57,3 +57,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.verify-release-v0-6-0-consumer-upgrade
+  - id: evidence.self.accept-verify-release-v0-6-0-consumer-upgrade
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-10T21:35:36+07:00"
+    confidence: observed
+    summary: Maintainer accepted the copy-based compatibility verification and authorized preparation only, not a live consumer kit switch or OpenProject write-back.
+    targets:
+      - kind: task
+        id: task.self.verify-release-v0-6-0-consumer-upgrade
+  - id: evidence.self.prepare-release-v0-6-0-consumer-cutover-ready
+    type: agent_observation
+    url: https://github.com/kogriv/replan/releases/tag/v0.6.0
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-10T21:45:38+07:00"
+    summary: Verified a consumer runbook patch on a disposable copy and prepared a reversible kit cutover checklist. Refreshed the read-only drift check against one frozen plan and bindings snapshot. Old and new kits agree; date write-back remains blocked. The consumer team was notified. The paused checkout, installed kit, live plan and OpenProject work packages were not changed.
+    targets:
+      - kind: task
+        id: task.self.prepare-release-v0-6-0-consumer-cutover

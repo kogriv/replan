@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 331,
-  "count": 331,
+  "total": 332,
+  "count": 332,
   "_embedded": {
     "elements": [
       {
@@ -9593,6 +9593,35 @@
         "_links": {
           "self": {
             "href": "/api/v3/work_packages/2431"
+          },
+          "status": {
+            "title": "In progress"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2432,
+        "subject": "Prepare the RePlan v0.6.0 consumer cutover",
+        "description": {
+          "raw": "Coordinate a fresh consumer plan snapshot and read-only OpenProject drift check. Prepare and verify a runbook patch for explicit scenario approval. Prepare a reversible cutover checklist and keep date write-back blocked until reviewed separately. Do not edit the paused consumer checkout, switch the installed kit, or mutate the live plan or OpenProject."
+        },
+        "status": {
+          "name": "In progress"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "2026-12-10",
+        "dueDate": "2026-12-10",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2432"
           },
           "status": {
             "title": "In progress"
