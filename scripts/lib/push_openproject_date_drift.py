@@ -74,6 +74,44 @@ def dependency_key(dep):
         as_text((dep.get("successor_ref") or {}).get("id")),
     )
 
+def is_informational_relate(candidate):
+    # Check the candidate before dependency_key coerces endpoint values to strings.
+    relation_id = as_text(candidate.get("source_id"))
+    predecessor = candidate.get("predecessor_task_id")
+    successor = candidate.get("successor_task_id")
+    return (
+        candidate.get("dependency_type") == "relates"
+        and candidate.get("relation_type", "relates") == "relates"
+        and relation_id.isascii() and relation_id.isdecimal()
+        and bool(relation_id.lstrip("0"))
+        and all(isinstance(item, str) and item.strip() for item in (predecessor, successor))
+        and predecessor != successor
+    )
+
+def group_blocked_actions(actions, informational_indices):
+    groups = {
+        category: {"count": 0, "indices": []}
+        for category in ("informational_relates", "dependency", "work_package_identity", "other")
+    }
+    for index, action in enumerate(actions):
+        reason = action.get("reason")
+        kind = action.get("kind")
+        if index in informational_indices:
+            category = "informational_relates"
+        elif reason in ("missing_dependency_binding", "missing_live_dependency", "relation_binding_mismatch") or (
+            reason == "extra_live_dependency" and action.get("dependency_type") in ("blocks", "finish_to_start")
+        ):
+            category = "dependency"
+        elif reason in ("missing_task_binding", "missing_live_work_package", "title_drift", "extra_live_work_package") or (
+            kind in ("missing_private_bindings", "duplicate_task_binding")
+        ):
+            category = "work_package_identity"
+        else:
+            category = "other"
+        groups[category]["indices"].append(index)
+        groups[category]["count"] += 1
+    return groups
+
 data = json.load(open(import_path, encoding="utf-8"))
 result = data.get("result") or {}
 warnings = list(data.get("warnings") or result.get("warnings") or [])
@@ -126,6 +164,7 @@ local_task_by_title = {norm(task.get("title", "")): task_id for task_id, task in
 bound_wp_set = set(task_wp_by_id.values())
 
 blocked = []
+informational_indices = set()
 review = []
 planned = []
 
@@ -285,6 +324,8 @@ if require_dependency_check:
 
     for key, candidate in live_dep_tuples.items():
         if key not in local_dep_tuples and key not in cancelled_live_keys:
+            if is_informational_relate(candidate):
+                informational_indices.add(len(blocked))
             blocked.append({
                 "relation_id": as_text(candidate.get("source_id")),
                 "dependency_type": key[0],
@@ -453,6 +494,7 @@ out = {
     "planned_actions": planned,
     "review_actions": review,
     "blocked_actions": blocked,
+    "blocked_action_groups": group_blocked_actions(blocked, informational_indices),
     "applied_actions": applied,
     "apply_blocked_reason": apply_blocked_reason,
     "no_op": mode == "apply" and not planned and not blocking_review and not blocked and not apply_blocked_reason,

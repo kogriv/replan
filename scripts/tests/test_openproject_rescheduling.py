@@ -870,6 +870,10 @@ class ReschedulingReportTest(unittest.TestCase):
         self.assertEqual(out["counts"]["planned_actions"], 0)
         self.assertEqual(out["counts"]["applied_actions"], 0)
         self.assertEqual(out["apply_blocked_reason"], "")
+        self.assertEqual(out["blocked_action_groups"], {
+            category: {"count": 0, "indices": []}
+            for category in ("informational_relates", "dependency", "work_package_identity", "other")
+        })
         self.assertFalse(any("REPLAN_APPLY=1" in step for step in out["operator_next_steps"]))
         self.assertEqual(requests, [])
 
@@ -972,6 +976,86 @@ class ReschedulingReportTest(unittest.TestCase):
         self.assertEqual(out["counts"]["blocked_actions"], 1)
         self.assertEqual(out["counts"]["applied_actions"], 0)
         self.assertEqual(out["apply_blocked_reason"], "blocked_actions_present")
+
+    def test_date_push_blocker_groups_preserve_the_apply_gate(self):
+        requests = []
+
+        class OpenProject(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                requests.append(("GET", self.path))
+                if self.path != "/api/v3/days/week":
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps(working_week()).encode())
+
+            def do_PATCH(self):
+                requests.append(("PATCH", self.path))
+                self.send_error(500)
+
+            def log_message(self, *_args):
+                pass
+
+        tasks = [
+            {"id": "task.a", "title": "A", "planned_start": "2026-10-21", "planned_finish": "2026-10-22"},
+            {"id": "task.b", "title": "B"},
+        ]
+        live = [
+            {"source_id": "1", "title": "A", "start_date": "2026-10-20", "due_date": "2026-10-20"},
+            {"source_id": "2", "title": "B"},
+        ]
+        relates = {
+            "source_id": "91", "dependency_type": "relates", "relation_type": "relates",
+            "predecessor_task_id": "task.a", "successor_task_id": "task.b",
+        }
+        cases = (
+            ("relates only", live, [], [relates], {
+                "informational_relates": [0], "dependency": [],
+                "work_package_identity": [], "other": [],
+            }, ["extra_live_dependency"]),
+            ("mixed", [live[0], {**live[1], "title": "Renamed"}], [{
+                "id": "dep.ba", "type": "finish_to_start",
+                "predecessor_ref": {"id": "task.b"}, "successor_ref": {"id": "task.a"},
+            }], [
+                relates,
+                {**relates, "source_id": "92", "dependency_type": "blocks", "relation_type": "blocks"},
+                {**relates, "source_id": "93", "dependency_type": "finish_to_start", "relation_type": "follows"},
+                {**relates, "source_id": "94", "dependency_type": "unknown"},
+                {**relates, "source_id": "95", "successor_task_id": ""},
+                {**relates, "source_id": "96", "successor_task_id": ["task.b"]},
+                {**relates, "source_id": "", "predecessor_task_id": "task.c"},
+                {**relates, "source_id": "97", "predecessor_task_id": "task.d", "relation_type": "blocks"},
+            ], {
+                "informational_relates": [2], "dependency": [1, 3, 4],
+                "work_package_identity": [0], "other": [5, 6, 7, 8, 9],
+            }, ["title_drift", "missing_dependency_binding"] + ["extra_live_dependency"] * 8),
+        )
+        for name, candidates, dependencies, relations, groups, reasons in cases:
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
+                requests.clear()
+                code, out = self.date_push(
+                    tmp, tasks, candidates, OpenProject,
+                    dependencies=dependencies, dep_candidates=relations,
+                )
+                self.assertEqual(code, 11, out)
+                self.assertFalse(out["ok"])
+                self.assertEqual(out["date_push_status"], "blocked")
+                self.assertEqual(out["apply_blocked_reason"], "blocked_actions_present")
+                self.assertEqual(out["counts"]["planned_actions"], 1)
+                self.assertEqual(out["counts"]["applied_actions"], 0)
+                self.assertEqual(out["counts"]["blocked_actions"], len(reasons))
+                self.assertEqual([item["reason"] for item in out["blocked_actions"]], reasons)
+                self.assertEqual(out["blocked_action_groups"], {
+                    category: {"count": len(indices), "indices": indices}
+                    for category, indices in groups.items()
+                })
+                self.assertEqual(out["blocked_actions"][groups["informational_relates"][0]], {
+                    "relation_id": "91", "dependency_type": "relates",
+                    "predecessor_task_id": "task.a", "successor_task_id": "task.b",
+                    "reason": "extra_live_dependency",
+                })
+                self.assertEqual(requests, [("GET", "/api/v3/days/week")])
 
     def test_date_push_reports_sunday_stored_as_monday(self):
         state = {"patched": False, "payload": {}}

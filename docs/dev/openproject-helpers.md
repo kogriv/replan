@@ -238,6 +238,25 @@ OpenProject `scheduleManually`, `startDate`, `dueDate` and, when needed,
 `work-package update-dates` and dated `work-package create`, and the bootstrap's
 dated creates, use the same rule.
 
+The date push's execution JSON includes `blocked_action_groups`. Each group
+has a `count` and an `indices` array of zero-based positions in
+`blocked_actions`, in the original order. Every blocker appears in one group.
+Empty groups have a count of zero and an empty array.
+
+- `informational_relates` identifies extra live `relates` links with a
+  positive relation ID and two distinct matched task IDs.
+- `dependency` covers extra live blocking or scheduling relations
+  (`blocks` and `finish_to_start`), missing dependency bindings or live
+  dependencies, and relation binding mismatches.
+- `work_package_identity` covers missing or extra work packages, title
+  drift, and missing or duplicate task bindings or a missing bindings file.
+- `other` covers remaining blockers, including import errors, stale live
+  dates, and extra relations whose type or identity cannot be classified.
+
+The groups are diagnostic. Every entry in `blocked_actions` still prevents
+apply, including an informational `relates` link on its own. Classification
+does not authorize applying a pending date write.
+
 The writers read the instance's recurring working week once per helper run
 from `GET /api/v3/days/week`, using the shared OpenProject timeout and retry
 settings. If either sent date falls on a weekday the instance marks
