@@ -22,3 +22,14 @@ evidence:
     targets:
       - kind: task
         id: task.self.prepare-release-v0-6-0
+  - id: evidence.self.publish-release-v0-6-0-ready
+    type: agent_observation
+    url: https://github.com/kogriv/replan/releases/tag/v0.6.0
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-10T20:15:52+07:00"
+    summary: Published RePlan v0.6.0 at 249c5bb. CI 48550919029 and Release build 48552895737 passed, using 19 rounded job minutes. Verified nine downloaded archives, GitHub attestations for the six CLI archives and manifest, and ten Windows Git Bash checks. The authorized consumer session was notified; no consumer upgrade was performed.
+    targets:
+      - kind: task
+        id: task.self.publish-release-v0-6-0

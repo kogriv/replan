@@ -9667,7 +9667,7 @@ tasks:
     title: Publish RePlan v0.6.0
     description: Build the final tagged release and agent kits, verify checksums and CI provenance, publish GitHub assets and notes, and notify authorized consumers without upgrading their projects.
     type: release
-    tracking_status: in_progress
+    tracking_status: review_ready
     planned_start: "2026-12-10"
     planned_finish: "2026-12-10"
     assignee_hint:
