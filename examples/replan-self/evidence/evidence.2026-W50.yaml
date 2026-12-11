@@ -224,3 +224,33 @@ evidence:
     targets:
       - kind: task
         id: task.self.allow-verified-relates-date-writeback
+  - id: evidence.self.patch-release-go-toolchain-historical
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T16:54:57+07:00"
+    summary: On a disk-backed Linux build host with Go 1.24.1, all 102 historical CLI artifacts (17 tags, six targets each) matched independently downloaded published checksums. All three archived v0.6.0 agent-kit binaries matched. The Windows ZIP matched after reconstructing the empty lock in a disposable staging directory; Linux tarball bytes differed, including build-time archive timestamps and lock membership. The two delegated implementation turns took 284.919 seconds combined, exclusive of coordination and build verification.
+    targets:
+      - kind: task
+        id: task.self.patch-release-go-toolchain
+  - id: evidence.self.patch-release-go-toolchain-candidate
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T17:05:46+07:00"
+    summary: Artifact scan of both Linux/amd64 binaries built with Go 1.26.12 reported GO-2026-7038. Changed the production and CI pins to the fixed Go 1.27.5. Candidate b464918 built and verified checksums for six CLI archives and three agent kits. Its Linux/amd64 CLI and kit binaries reported Go 1.27.5 and no vulnerabilities with govulncheck v1.10.0 in binary mode. The third delegated turn consumed 72.516 seconds. No tags, dispatch, push, deployment or artifact publication.
+    targets:
+      - kind: task
+        id: task.self.patch-release-go-toolchain
+  - id: evidence.self.patch-release-go-toolchain-ready
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T17:08:07+07:00"
+    summary: Full Go suite and all 58 offline agent-kit checks passed on e60b66f with Go 1.27.5. Release selector resolved all 17 historical tags to Go 1.24.1 on their tagged commits. Local release packaging and pin tests passed. GitHub CI not dispatched, and no release, tag, push, live deployment or OpenProject date write occurred.
+    targets:
+      - kind: task
+        id: task.self.patch-release-go-toolchain

@@ -219,3 +219,47 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.patch-ci-go-toolchain-green
+  - id: actual.self-patch-release-go-toolchain.ai-codex-local.20261211T1654580700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.patch-release-go-toolchain
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.patch-release-go-toolchain.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.07914
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-11T16:54:58+07:00"
+    status_date: "2026-12-11"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.patch-release-go-toolchain-historical
+  - id: actual.self-patch-release-go-toolchain.ai-codex-local.20261211T1705480700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.patch-release-go-toolchain
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.patch-release-go-toolchain.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.02014
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-11T17:05:48+07:00"
+    status_date: "2026-12-11"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.patch-release-go-toolchain-candidate
