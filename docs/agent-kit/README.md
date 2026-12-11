@@ -19,6 +19,8 @@ It contains:
 Use RePlan only through these commands and helpers; "Use RePlan as a tool"
 below says what that means and what to do when a command is missing.
 
+For a first project, follow [OpenProject onboarding](#openproject-onboarding).
+
 ## What you need
 
 - Linux, or Windows 10 or newer with Git Bash from Git for Windows;
@@ -135,6 +137,133 @@ one release, the old `REPLAN_OPENPROJECT_TARGET_PROJECT_ID` and
 `REPLAN_OPENPROJECT_TARGET_PROJECT_NAME` names remain accepted with a
 `deprecated_setting` warning. If an old and new name are both set differently,
 the helper refuses them with `conflicting_settings`, exit 8, before a request.
+
+## OpenProject onboarding
+
+OpenProject owns work packages, source status, relations and the human Gantt.
+RePlan owns resource demands, capacities, tracking, actuals and the planning
+audit. RePlan drafts dates from capacity and load for reviewed write-back.
+Run these steps from the kit root and record each milestone separately.
+
+### 1. Connected
+
+- Follow [Set up](#set-up) in a kit directory dedicated to the project. Set
+  `REPLAN_OPENPROJECT_BASE_URL`, `REPLAN_OPENPROJECT_PROJECT_ID`,
+  `REPLAN_PROJECT` and `REPLAN_OPENPROJECT_BINDINGS_PATH` to that project's
+  private settings and paths. Keep the plan separate from the sample and
+  bindings in private, ignored storage. Keep settings, live identifiers and
+  helper output out of public artifacts.
+- Use `REPLAN_OPENPROJECT_TOKEN_FILE` and, if required by the reverse proxy,
+  `REPLAN_OPENPROJECT_PERIMETER_KEY_FILE`. Restrict access to those files.
+  Leave the corresponding inline secret variables unset so they do not
+  override the files.
+- Check `bin/replan version` and the kit's `VERSION` file. They identify the
+  client build. Check the installed overlay plugin release separately with
+  the OpenProject administrator before relying on its views.
+- Run `scripts/openproject-work-package-toolkit.sh work-package list` using
+  the actual agent's project membership and token. Confirm a successful
+  **live** read of the intended project. An empty list is valid for a new
+  empty project. Ask the administrator to create the project and grant
+  membership if needed.
+- Check that same agent role's permissions and workflow for the intended
+  work-package type and status: read, create, edit and the required status
+  transitions, plus subtasks (hierarchy), relations and comments if needed.
+  Use the project's role/workflow settings with the administrator and the
+  toolkit's `type list`, `status list`, `work-package inspect` and relevant
+  write previews for discovery. A dry run does not certify server authorization
+  for a write. Exercise test writes only in a disposable project with the
+  equivalent role and workflow. If a capability is unavailable, record it,
+  stay with discovery or preview, and have a permitted project member carry
+  out any approved real change.
+
+**Connected** means the live read works under the agent role and the required
+capabilities and gaps are documented. Record any unverified writes as such.
+
+### 2. Planning loop verified
+
+1. Initialize the sidecar with `bin/replan init` and
+   `--openproject-project-id`, or check the matching source profile in an
+   existing plan. For private IDs, set `project.openproject_ids: private_bindings`
+   as described in [Who owns what](#who-owns-what).
+2. Pick one real near-term task. In a new empty project, create its approved
+   work package in OpenProject or preview toolkit `work-package create` with
+   `--task` and `--bind` once the RePlan task exists. In an existing project,
+   inspect the work package, add its RePlan planning record and preview an
+   explicit binding. `backlog reconcile` can recover unique title matches.
+   Review the identity of every match, resolve ambiguity by explicit binding
+   and handle missing work packages as separate reviewed creates.
+3. Use `resource add`, `capacity set` and `task add` or `demand add` to
+   model real typed effort, such as human `hours` and `agent_hours`. Review
+   workload before choosing dates. OpenProject **Work** is its own effort
+   estimate (`estimatedTime`). **Duration** is the scheduled span. Keep the
+   typed demand breakdown in RePlan and leave distant backlog unscheduled.
+4. Draft dates for the selected work against capacity, dependencies and
+   workload. Preview and apply `task set-dates` with decision evidence, then
+   seal the selected task's baseline before work starts. Review a single-task
+   date push first. Check manual scheduling, both dates and any affected
+   successors in live readback and run the drift check. Resolve drift in the
+   reviewed direction described in [Date and status direction](#date-and-status-direction).
+   A batch date preview can list a blank target where OpenProject has a date.
+   Stop and decide what to preserve: the date writers omit blank values, so
+   apply does not clear that date and can leave drift. The soft-drift accept
+   helper skips blank live dates as well. Treat date clearing as a separate
+   reviewed change. Rerun drift checks after any relation changes.
+5. Record real status timestamps and evidence with `actual add-status` and
+   resource consumption with `actual add-consumption`. Review status write-back
+   separately with toolkit `work-package update-status --task` and an allowed
+   transition.
+   Preview [accept-task.sh](#accept-a-completed-task) only once real work is
+   review-ready and a human has accepted it. The composite can replace
+   planned dates with the evidenced actual window, update the work package,
+   file dependency proposals and publish the overlay. If the approval covers
+   tracking only, use reviewed individual actual/status commands with a human
+   actor for acceptance. Review dependency proposals separately.
+
+**Planning loop verified** means the selected task is bound to the intended
+live work package, its typed demands and capacity are visible in workload,
+its baseline is sealed, and the reviewed dates were read back in OpenProject.
+Exercise tracking and acceptance as real work progresses.
+
+### 3. Owner has visible plan
+
+The administrator installs the compatible plugin, enables its project module,
+and configures the project's **RePlan** link custom field. The publisher builds
+the overlay from the private bindings, with `REPLAN_OVERLAY_OUTPUT_DIR` outside
+the plan. Preview delivery using the private `REPLAN_OVERLAY_PUBLISH_TARGET`,
+check the destination is scoped to the intended project, and publish after
+review. Preview and apply the work-package link for the selected task.
+
+**Owner has visible plan** means the owner (or intended permitted viewer)
+opens the live project and follows the **RePlan** link from the bound work
+package. Check the current dates in OpenProject and the resource plan in the
+RePlan views. For an unscheduled item, check its typed estimates on its RePlan
+task detail page. It can have estimates without a bar on the dated Gantt.
+For publisher settings, see [Refresh the RePlan pages in OpenProject](#refresh-the-replan-pages-in-openproject).
+
+#### Operator checklist
+
+Set the shell variables below to the reviewed values for your project and
+task. Start with `REPLAN_APPLY` unset. Review each preview before repeating a
+RePlan write with `--apply` or an approved helper write with `REPLAN_APPLY=1`.
+Run only the commands for the current milestone.
+
+```sh
+bin/replan version
+scripts/openproject-work-package-toolkit.sh work-package list
+scripts/openproject-work-package-toolkit.sh work-package bind --task "$TASK" --work-package "$WP"
+bin/replan validate "$REPLAN_PROJECT"
+bin/replan workload --project "$REPLAN_PROJECT" --week "$WEEK" --demands
+bin/replan task set-dates --project "$REPLAN_PROJECT" --task "$TASK" --planned-start "$START" --planned-finish "$FINISH" --actor "$ACTOR" --evidence "$EVIDENCE" --reason "Reviewed capacity plan" --dry-run
+bin/replan baseline create --project "$REPLAN_PROJECT" --task "$TASK" --id "$BASELINE" --name "First reviewed estimate" --approved-by "$ACTOR" --dry-run
+scripts/openproject-work-package-toolkit.sh work-package update-dates --task "$TASK" --start-date "$START" --due-date "$FINISH"
+scripts/openproject-work-package-toolkit.sh work-package inspect --task "$TASK"
+scripts/check-openproject-drift.sh
+scripts/build-openproject-live-overlay.sh
+scripts/publish-openproject-overlay.sh
+scripts/openproject-work-package-toolkit.sh work-package replan-links --task "$TASK"
+```
+
+See the [Surface map](#surface-map) for other loop steps and apply gates.
 
 ## Behind a reverse proxy
 

@@ -141,7 +141,8 @@ workload.html
   When the snapshot includes relations, accept its tasks first and then accept
   its dependencies from that same snapshot.
 - **Let an agent work on the plan** with the
-  [agent kit](agent-kit/README.md); it also covers OpenProject write-back.
+  [OpenProject onboarding walkthrough](agent-kit/README.md#openproject-onboarding)
+  in the agent kit.
 
 The full command list is in [`docs/dev/getting-started.md`](dev/getting-started.md).
 Rename a resource with `replan resource set-name` and rename an actor with

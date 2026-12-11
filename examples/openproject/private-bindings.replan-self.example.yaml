@@ -2051,3 +2051,9 @@ openproject_private_bindings:
         object_type: work_package
         object_id: "2440"
         url: https://op.example.internal/work_packages/2440
+    - replan_task_id: task.self.verify-end-to-end-openproject-onboarding
+      source_ref:
+        source: openproject
+        object_type: work_package
+        object_id: "2441"
+        url: https://op.example.internal/work_packages/2441

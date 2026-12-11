@@ -329,3 +329,47 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.verify-release-preparation-on-github-ready
+  - id: actual.self-verify-end-to-end-openproject-onboarding.ai-codex-local.20261211T2259590700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.verify-end-to-end-openproject-onboarding
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.verify-end-to-end-openproject-onboarding.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.0394
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-11T22:59:59+07:00"
+    status_date: "2026-12-11"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.end-to-end-openproject-onboarding-verified
+  - id: actual.self-verify-end-to-end-openproject-onboarding.ai-agent-executor.20261211T2300030700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.verify-end-to-end-openproject-onboarding
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.verify-end-to-end-openproject-onboarding.executor
+    resource_ref:
+      kind: resource
+      id: resource.ai.agent.executor
+    amount: 0.1908
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-11T23:00:03+07:00"
+    status_date: "2026-12-11"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.end-to-end-openproject-onboarding-verified

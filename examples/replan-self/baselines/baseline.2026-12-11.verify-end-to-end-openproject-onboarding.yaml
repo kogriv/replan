@@ -1,0 +1,28 @@
+baseline:
+  id: baseline.2026-12-11.verify-end-to-end-openproject-onboarding
+  name: End-to-end onboarding and live visibility
+  scope: tasks
+  created_at: "2026-12-11T22:47:59+07:00"
+  approved_at: "2026-12-11T22:47:59+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.verify-end-to-end-openproject-onboarding
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.verify-end-to-end-openproject-onboarding.codex
+      task: task.self.verify-end-to-end-openproject-onboarding
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 0.5
+    - kind: resource_demand
+      id: resource_demand.verify-end-to-end-openproject-onboarding.executor
+      task: task.self.verify-end-to-end-openproject-onboarding
+      resource: resource.ai.agent.executor
+      unit: agent_hours
+      planned_amount: 0.75
+  seal:
+    algorithm: sha256
+    digest: bfeaa42aab78098eb6691d81490c3e4c7278df9a26a7c304438513ee87f6e74d

@@ -345,3 +345,23 @@ evidence:
     targets:
       - kind: task
         id: task.self.verify-release-preparation-on-github
+  - id: evidence.self.end-to-end-openproject-onboarding-approval
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T22:47:56+07:00"
+    summary: Maintainer approved a single agent onboarding workflow and a live, project-scoped visibility proof without modifying the consumer task schedule.
+    targets:
+      - kind: project
+        id: project.replan-self
+  - id: evidence.self.end-to-end-openproject-onboarding-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T22:59:56+07:00"
+    summary: The packaged guide has connected, planning-loop and visible-owner milestones. Direct verification on an existing private consumer confirmed scoped role preflight, a sealed baseline, 25 of 25 private bindings and checked links, and project overview, Gantt and one estimated undated task rendering with HTTP 200 in the read-only app controller under the existing owner role. Standard validation passed with planning warnings; guarded date preview was not applied. No consumer task dates, estimates, shared roles or test work packages changed. Agent Kit offline check passed all 58 checks under Go 1.27.5. Measured pde turn elapsed 141.923 seconds and coordination elapsed 687 seconds from registration through the live and kit checks; coordination is elapsed, not an estimate of separate computation.
+    targets:
+      - kind: task
+        id: task.self.verify-end-to-end-openproject-onboarding

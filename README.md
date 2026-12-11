@@ -170,7 +170,8 @@ for [OpenProject](https://www.openproject.org/):
 
 See [`docs/dev/openproject-helpers.md`](docs/dev/openproject-helpers.md) and the
 [agent kit](docs/agent-kit/README.md), which packages the CLI, the helpers and
-the operating rules for an outside agent.
+the operating rules for an outside agent. Start with
+[OpenProject onboarding](docs/agent-kit/README.md#openproject-onboarding).
 
 [TaskJuggler](https://taskjuggler.org/) can be used as an optional scheduling
 engine: RePlan exports a project, runs `tj3`, and turns the result into a

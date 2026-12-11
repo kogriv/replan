@@ -689,3 +689,5 @@ current_plan:
       id: task.self.verify-release-binaries-before-publication
     - kind: task
       id: task.self.verify-release-preparation-on-github
+    - kind: task
+      id: task.self.verify-end-to-end-openproject-onboarding

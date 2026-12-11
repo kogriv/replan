@@ -20812,3 +20812,31 @@ resource_demands:
     remaining_amount: 0
     criticality: required
     status: active
+  - id: resource_demand.verify-end-to-end-openproject-onboarding.codex
+    task_ref:
+      kind: task
+      id: task.self.verify-end-to-end-openproject-onboarding
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 0.5
+    remaining_amount: 0
+    criticality: required
+    status: active
+  - id: resource_demand.verify-end-to-end-openproject-onboarding.executor
+    task_ref:
+      kind: task
+      id: task.self.verify-end-to-end-openproject-onboarding
+    resource_ref:
+      kind: resource
+      id: resource.ai.agent.executor
+    resource_class: ai_agent
+    role: executor
+    unit: agent_hours
+    planned_amount: 0.75
+    remaining_amount: 0
+    criticality: required
+    status: active
