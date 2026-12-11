@@ -20671,7 +20671,7 @@ resource_demands:
     planned_amount: 1
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.allow-verified-relates-date-writeback.ci
     task_ref:
       kind: task
@@ -20685,7 +20685,7 @@ resource_demands:
     planned_amount: 25
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.allow-verified-relates-date-writeback.local-dev
     task_ref:
       kind: task
@@ -20697,9 +20697,9 @@ resource_demands:
     role: local-dev
     unit: concurrent_slots
     planned_amount: 1
-    remaining_amount: 1
+    remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.patch-ci-go-toolchain.codex
     task_ref:
       kind: task
@@ -20713,7 +20713,7 @@ resource_demands:
     planned_amount: 0.5
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.patch-ci-go-toolchain.ci
     task_ref:
       kind: task
@@ -20727,4 +20727,4 @@ resource_demands:
     planned_amount: 25
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed

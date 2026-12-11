@@ -9785,7 +9785,7 @@ tasks:
     title: Allow date write-back across verified informational relations
     description: Permit an explicitly applied date push when extra informational relates links are the only otherwise blocking drift and both endpoints have verified unique live and canonical identities. Show every such link as a warning. Retain all other blockers, stale date checks, review gates, fixture restrictions and partial-write reporting. Verify positive PATCH readback and mixed or ambiguous cases with zero writes. No change to production plans, deployments or other helpers.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     planned_start: "2026-12-11"
     planned_finish: "2026-12-11"
     assignee_hint:
@@ -9810,7 +9810,9 @@ tasks:
     title: Patch CI Go toolchain and assess release builder separately
     description: 'Unblock guarded date writeback verification: use Go 1.26.12 in CI, run all CI jobs including govulncheck, and assess the independent release compiler and historical reproducibility. No publication or live date changes.'
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
+    planned_start: "2026-12-11"
+    planned_finish: "2026-12-11"
     assignee_hint:
       kind: resource
       id: resource.human.maintainer
