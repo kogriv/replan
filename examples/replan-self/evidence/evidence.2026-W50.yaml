@@ -290,3 +290,23 @@ evidence:
     targets:
       - kind: task
         id: task.self.compare-agent-estimate-calibrations
+  - id: evidence.self.verify-release-binaries-before-publication-local
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T17:49:32+07:00"
+    summary: Local candidate 16fa3db built and verified all six CLI and three agent-kit archives; the preceding candidate also passed all nine. Verification validated SHA-256, Go 1.27.5, expected binary identity and target, and govulncheck v1.10.0 binary results; no archive binary was executed. Corrupted archive refused by SHA-256. A direct scan of the earlier Go 1.26.12 test binary reported GO-2026-7038 and was refused even in JSON mode. Original v0.6.0 CLI checksums still match the historical outputs, and the historical tag has no release pin. Three delegated pde turns took 384.339 seconds, excluding coordination. No tags, push, Actions dispatch or publication.
+    targets:
+      - kind: task
+        id: task.self.verify-release-binaries-before-publication
+  - id: evidence.self.verify-release-binaries-before-publication-ready
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T17:49:56+07:00"
+    summary: All 13 release-focused Python tests and go test ./... passed on Go 1.27.5. Local workflow contract tests verify pinned candidates are scanned before comparison and attestation, without requiring the new check for vetted historical tags. Source verification, real fresh candidate and rejection checks are complete. No hosted CI or publishing actions were run.
+    targets:
+      - kind: task
+        id: task.self.verify-release-binaries-before-publication
