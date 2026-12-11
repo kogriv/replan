@@ -141,3 +141,25 @@ evidence:
     targets:
       - kind: task
         id: task.self.prove-openproject-relates-date-independence
+  - id: evidence.self.allow-verified-relates-date-writeback-implementation
+    type: agent_observation
+    url: https://github.com/kogriv/replan/commit/0cf4a77
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T10:45:54+07:00"
+    summary: Verified the narrow date write-back exception on loopback. Dry run recorded zero PATCHes. Apply recorded one planned PATCH and confirmed its dates by readback. Mixed or ambiguous drift sent zero writes. All 22 rescheduling tests passed locally; an aligned read-only self-plan preview had zero planned or applied actions. Two delegated implementation transcripts measured 0.14 agent hours (497 seconds), excluding coordinator work. No consumer upgrade or release.
+    targets:
+      - kind: task
+        id: task.self.allow-verified-relates-date-writeback
+  - id: evidence.self.allow-verified-relates-date-writeback-ci
+    type: agent_observation
+    url: https://github.com/kogriv/replan/actions/runs/48707681022
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T10:50:23+07:00"
+    summary: 'CI for the guarded date-write change: functional tests, complete MVP smoke, Windows checks, Python 3.10, lint and TaskJuggler passed. The Go job failed only at govulncheck on the pinned Go 1.26.11 standard library: GO-2026-7049, GO-2026-7051 and GO-2026-7052; scan reports fixes in 1.26.12. Run used 15 rounded job minutes. Remains in progress pending the toolchain decision and a green CI; no release or blind rerun.'
+    targets:
+      - kind: task
+        id: task.self.allow-verified-relates-date-writeback
