@@ -176,6 +176,7 @@ def verify(version, cli_dir, kit_dir, go_version):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root-dir", type=Path, help="repository used to read the Go pin at HEAD")
     parser.add_argument("version", help="version used in the CLI and kit archive names")
     parser.add_argument("cli_dir", type=Path)
     parser.add_argument("kit_dir", type=Path)
@@ -183,7 +184,7 @@ def main():
     try:
         if not re.fullmatch(release_go.TAG, args.version):
             raise ValueError("expected a v-prefixed semantic version")
-        pin = release_go.source_pin("HEAD")
+        pin = release_go.source_pin("HEAD", cwd=args.root_dir)
         if pin is None:
             raise ValueError(f"HEAD is missing {release_go.PIN}")
         verify(args.version, args.cli_dir, args.kit_dir, pin)

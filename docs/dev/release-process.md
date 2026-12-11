@@ -78,7 +78,7 @@ for target in linux/amd64 linux/arm64 windows/amd64; do
   REPLAN_AGENT_KIT_VERSION="$version" REPLAN_AGENT_KIT_TARGET="$target" \
     scripts/build-agent-kit.sh
 done
-python3 scripts/lib/verify_release.py "$version" "$REPLAN_RELEASE_DIR" "$REPLAN_AGENT_KIT_DIR"
+scripts/verify-release.sh "$version" "$REPLAN_RELEASE_DIR" "$REPLAN_AGENT_KIT_DIR"
 ```
 
 The verifier requires `SHA256SUMS` alongside the six CLI archives and a
