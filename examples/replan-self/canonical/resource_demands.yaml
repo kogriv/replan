@@ -20770,3 +20770,31 @@ resource_demands:
     remaining_amount: 0
     criticality: required
     status: consumed
+  - id: resource_demand.verify-release-binaries-before-publication.codex
+    task_ref:
+      kind: task
+      id: task.self.verify-release-binaries-before-publication
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 1.5
+    remaining_amount: 1.5
+    criticality: required
+    status: active
+  - id: resource_demand.verify-release-binaries-before-publication.local-dev
+    task_ref:
+      kind: task
+      id: task.self.verify-release-binaries-before-publication
+    resource_ref:
+      kind: resource
+      id: resource.environment.local-dev
+    resource_class: environment
+    role: local-dev
+    unit: concurrent_slots
+    planned_amount: 1
+    remaining_amount: 1
+    criticality: required
+    status: active

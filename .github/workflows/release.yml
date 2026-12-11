@@ -1,8 +1,9 @@
 name: Release build
 
 # Runs the tests, then builds the release archives from a tag with
-# scripts/build-release.sh, checks
-# them against the published release's SHA256SUMS when there is one, and, for
+# scripts/build-release.sh, verifies the archives for
+# pinned releases and their agent kits before comparing CLI archives
+# against the published SHA256SUMS when there is one, and, for
 # a pushed tag, records a build provenance attestation for every archive and
 # for SHA256SUMS (docs/dev/release-process.md). A manual run rebuilds a tag
 # for comparison; with attest set it attests a published release, and only
@@ -57,6 +58,10 @@ jobs:
           done
           version="$(python3 "$resolver/release_go.py" tag "$REPLAN_RELEASE_VERSION")"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          pin_entry="$(git ls-tree HEAD -- .release-go-version)"
+          if [ -n "$pin_entry" ]; then
+            echo "verify_archives=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -75,6 +80,21 @@ jobs:
       - name: Build the archives
         shell: bash
         run: REPLAN_RELEASE_DIR="$RUNNER_TEMP/release" scripts/build-release.sh | tee "$RUNNER_TEMP/build.json"
+
+      - name: Build and verify pinned release candidates
+        if: steps.toolchain.outputs.verify_archives == 'true'
+        shell: bash
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          REPLAN_AGENT_KIT_DIR: ${{ runner.temp }}/agent-kits
+        run: |
+          verifier="$RUNNER_TEMP/release-go/verify_release.py"
+          git show "$WORKFLOW_SHA:scripts/lib/verify_release.py" > "$verifier"
+          export REPLAN_AGENT_KIT_VERSION="$REPLAN_RELEASE_VERSION"
+          for target in linux/amd64 linux/arm64 windows/amd64; do
+            REPLAN_AGENT_KIT_TARGET="$target" scripts/build-agent-kit.sh
+          done
+          python3 "$verifier" "$REPLAN_RELEASE_VERSION" "$RUNNER_TEMP/release" "$REPLAN_AGENT_KIT_DIR"
 
       - name: Compare with the published release
         id: compare

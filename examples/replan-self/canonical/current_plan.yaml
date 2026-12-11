@@ -685,3 +685,5 @@ current_plan:
       id: task.self.patch-release-go-toolchain
     - kind: task
       id: task.self.compare-agent-estimate-calibrations
+    - kind: task
+      id: task.self.verify-release-binaries-before-publication

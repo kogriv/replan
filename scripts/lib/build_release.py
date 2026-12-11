@@ -19,7 +19,6 @@ import release_go
 
 
 COMMAND = "build-release"
-DEFAULT_TARGETS = "linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64"
 
 root_dir, argv = helper_envelope.internal_prefix(COMMAND, "--root-dir")
 if argv:
@@ -123,7 +122,7 @@ try:
 except (OSError, ValueError, subprocess.CalledProcessError) as error:
     fail("release_toolchain_invalid", str(error))
 output_dir = validate_output()
-targets = os.environ.get("REPLAN_RELEASE_TARGETS", DEFAULT_TARGETS).split()
+targets = os.environ.get("REPLAN_RELEASE_TARGETS", " ".join(release_go.CLI_TARGETS)).split()
 if not targets:
     fail("release_targets_empty", "REPLAN_RELEASE_TARGETS must contain at least one os/arch target")
 

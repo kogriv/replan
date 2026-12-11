@@ -1,0 +1,28 @@
+baseline:
+  id: baseline.2026-12-11.verify-release-binaries-before-publication
+  name: Verify release binaries
+  scope: tasks
+  created_at: "2026-12-11T17:33:14+07:00"
+  approved_at: "2026-12-11T17:33:14+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.verify-release-binaries-before-publication
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.verify-release-binaries-before-publication.codex
+      task: task.self.verify-release-binaries-before-publication
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 1.5
+    - kind: resource_demand
+      id: resource_demand.verify-release-binaries-before-publication.local-dev
+      task: task.self.verify-release-binaries-before-publication
+      resource: resource.environment.local-dev
+      unit: concurrent_slots
+      planned_amount: 1
+  seal:
+    algorithm: sha256
+    digest: 12ad1ec8599643735947b71ba5075c3035b2d3815e91356cce75a420067e543e

@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 
+CLI_TARGETS = ("linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64", "windows/amd64", "windows/arm64")
 PIN = ".release-go-version"
 LEGACY = Path(__file__).with_name("legacy-release-go.tsv")
 VERSION = r"[1-9][0-9]*\.[0-9]+\.[0-9]+"

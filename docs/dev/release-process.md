@@ -63,18 +63,58 @@ directory also contains `SHA256SUMS`. A dirty worktree, including untracked
 non-ignored files, is refused unless the operator explicitly sets
 `REPLAN_RELEASE_ALLOW_DIRTY=1`; even then the archives are built from `HEAD`.
 
-### Local preview without publication
+### Verify candidates locally before publication
 
-From a clean checkout of the candidate commit, use a preview version and a
-disposable output directory. This uses the production pin and release
-packaging. It requires no tag, GitHub credentials or workflow run.
+Build all six CLI archives and all three kit archives from the same clean
+candidate checkout. Use separate, empty directories for the two sets. For
+an untagged preview, set `version=v0.0.0-preview`. For a release, use its tag.
 
 ```sh
-preview_dir="$(mktemp -d)"
-REPLAN_RELEASE_VERSION=v0.0.0-preview \
-  REPLAN_RELEASE_DIR="$preview_dir" scripts/build-release.sh
-(cd "$preview_dir" && sha256sum --check SHA256SUMS)
+candidate_dir="$(mktemp -d)"
+export REPLAN_RELEASE_DIR="$candidate_dir/cli"
+export REPLAN_AGENT_KIT_DIR="$candidate_dir/kits"
+REPLAN_RELEASE_VERSION="$version" scripts/build-release.sh
+for target in linux/amd64 linux/arm64 windows/amd64; do
+  REPLAN_AGENT_KIT_VERSION="$version" REPLAN_AGENT_KIT_TARGET="$target" \
+    scripts/build-agent-kit.sh
+done
+python3 scripts/lib/verify_release.py "$version" "$REPLAN_RELEASE_DIR" "$REPLAN_AGENT_KIT_DIR"
 ```
+
+The verifier requires `SHA256SUMS` alongside the six CLI archives and a
+`.sha256` sidecar alongside each of the three kit archives. It checks every
+checksum and copies a single expected regular binary member into a private
+temporary directory as a non-executable file. The CLI binary is directly
+under the archive's top-level directory. The kit binary is under `bin/`
+inside its top-level directory. The filename is `replan` or `replan.exe`
+on Windows.
+
+The verifier checks the embedded main path `github.com/kogriv/replan/cmd/replan`,
+Go patch and target. It runs govulncheck v1.10.0 in binary mode and requires
+protocol v1.0.0 at symbol scan level. A clean scan can return configuration
+alone. If an SBOM is present, its Go version must match. Scanner errors,
+invalid output and findings fail verification. Archive binaries are never
+executed by the verifier. It needs the pinned local Go toolchain and access
+to the Go vulnerability database. Use these exact verified archive files for
+publication.
+
+### Optional version and commit inspection
+
+Only run these commands on a trusted binary you built locally for your
+host. For a local Linux/amd64 candidate build:
+
+```sh
+inspect_dir="$(mktemp -d)"
+tar -xzf "$REPLAN_RELEASE_DIR/replan_${version}_linux_amd64.tar.gz" -C "$inspect_dir"
+local_binary="$inspect_dir/replan_${version}_linux_amd64/replan"
+"$local_binary" version --format json
+"$local_binary" --version
+git rev-parse HEAD
+```
+
+Compare the reported version with `$version` and the JSON commit with the
+candidate commit. The JSON also reports the build date, Go version, target
+and RePlan project format version.
 
 ### Rebuild a published tag locally
 
@@ -118,22 +158,6 @@ byte for byte: their old packaging captured build-time timestamps and also
 included that lock. The CLI archive comparison does not certify kit archive
 reproducibility.
 
-## Verify an archive
-
-Check every archive and inspect one matching the current machine:
-
-```sh
-cd "$REPLAN_RELEASE_DIR"
-sha256sum --check SHA256SUMS
-tar -xzf "replan_${version}_linux_amd64.tar.gz"
-"replan_${version}_linux_amd64/replan" version --format json
-"replan_${version}_linux_amd64/replan" --version
-```
-
-The reported version and commit must match the tag and release commit. The
-JSON also reports the build date, Go version, OS/architecture and current
-RePlan project format version.
-
 ## Publish the GitHub release
 
 Pushing the tag and creating the release publish the version; they need the
@@ -160,7 +184,12 @@ runs `go test ./...` and builds the six archives with the tag's
 `scripts/build-release.sh`. Go runs with `GOTOOLCHAIN=local` for the
 entire job. The separate CI test job uses the Go version in
 `.github/workflows/ci.yml`. Its `govulncheck` result applies to that
-toolchain. The release workflow checks GitHub for a published release
+toolchain and source tree. For a tag with a committed Go pin, Release build
+also builds the three kit targets and verifies all nine candidate archives
+before comparison and attestation. It loads the verifier from the workflow
+revision, including when the selected tag has no verifier file. Vetted
+historical tags without a pin use the original CLI checksum comparison.
+The release workflow checks GitHub for a published release
 and fails if the lookup fails or the published `SHA256SUMS` differs.
 For an unpublished tag, compare the CI and local manifests before publishing:
 
