@@ -323,3 +323,25 @@ evidence:
     targets:
       - kind: task
         id: task.self.verify-release-binaries-before-publication
+  - id: evidence.self.verify-release-preparation-on-github-initial
+    type: agent_observation
+    url: https://github.com/kogriv/replan/actions/runs/48777294333
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T19:15:28+07:00"
+    summary: Historical Release build on v0.6.0 matched its published CLI archives byte for byte with Go 1.24.1; tag unchanged and attestation skipped. Run 48777294333 used 3 rounded job minutes. Standard CI attempts 48777259393, 48777844682, and 48778602165 used 15, 13, and 14 minutes. Observed blockers were the old linter reading Go 1.27 export data, verifier module inventory, and missing wrapper help contract. The linter now passes on Actions and against the entire local diff from 617db20. The final candidate requires local full preflight before another hosted run.
+    targets:
+      - kind: task
+        id: task.self.verify-release-preparation-on-github
+  - id: evidence.self.verify-release-preparation-on-github-ready
+    type: agent_observation
+    url: https://github.com/kogriv/replan/actions/runs/48782389857
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T19:35:46+07:00"
+    summary: 'All four hosted CI jobs passed on fae29a2: Go race tests, MVP smoke, Windows cross-build and vet, source govulncheck, lint, TaskJuggler, and Python 3.10 helpers and agent kit. Exact candidate passed local smoke on Go 1.27.5 and Python 3.10.22 (413 helper tests) and source govulncheck. Final run used 16 rounded job minutes, total 61 against 30 planned; overrun acceptance pending. Historical v0.6.0 Go 1.24.1 archives matched published CLI checksums without attestation. Local pinned candidate archives were verified in the prerequisite task; the new-tag Release build has not run. No new tag, publication, consumer switch or OpenProject date write.'
+    targets:
+      - kind: task
+        id: task.self.verify-release-preparation-on-github

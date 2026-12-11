@@ -20809,6 +20809,6 @@ resource_demands:
     role: ci
     unit: ci_minutes
     planned_amount: 30
-    remaining_amount: 30
+    remaining_amount: 0
     criticality: required
     status: active

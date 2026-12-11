@@ -285,3 +285,47 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.verify-release-binaries-before-publication-local
+  - id: actual.self-verify-release-preparation-on-github.ci-github-actions.20261211T1915290700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.verify-release-preparation-on-github
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.verify-release-preparation-on-github.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 45
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-11T19:15:29+07:00"
+    status_date: "2026-12-11"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.verify-release-preparation-on-github-initial
+  - id: actual.self-verify-release-preparation-on-github.ci-github-actions.20261211T1935480700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.verify-release-preparation-on-github
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.verify-release-preparation-on-github.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 16
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-11T19:35:48+07:00"
+    status_date: "2026-12-11"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.verify-release-preparation-on-github-ready
