@@ -1,0 +1,22 @@
+baseline:
+  id: baseline.2026-12-11.verify-release-preparation-on-github
+  name: Hosted release preparation checks
+  scope: tasks
+  created_at: "2026-12-11T18:52:24+07:00"
+  approved_at: "2026-12-11T18:52:24+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.verify-release-preparation-on-github
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.verify-release-preparation-on-github.ci
+      task: task.self.verify-release-preparation-on-github
+      resource: resource.ci.github-actions
+      unit: ci_minutes
+      planned_amount: 30
+  seal:
+    algorithm: sha256
+    digest: ffaf027abb9a6aff5c7f819837bb6efb9e75a58b88054df9cc64e90ef2549356
