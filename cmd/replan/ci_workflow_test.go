@@ -34,7 +34,6 @@ func TestCIWorkflowRunsTheHardeningChecks(t *testing.T) {
 	remaining := release
 	for _, phrase := range []string{
 		`REPLAN_RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}`,
-		`REPLAN_RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}`,
 		`ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}`,
 		"fetch-depth: 0",
 		"id: toolchain",
