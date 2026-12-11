@@ -20700,3 +20700,31 @@ resource_demands:
     remaining_amount: 1
     criticality: required
     status: active
+  - id: resource_demand.patch-ci-go-toolchain.codex
+    task_ref:
+      kind: task
+      id: task.self.patch-ci-go-toolchain
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 0.5
+    remaining_amount: 0.5
+    criticality: required
+    status: active
+  - id: resource_demand.patch-ci-go-toolchain.ci
+    task_ref:
+      kind: task
+      id: task.self.patch-ci-go-toolchain
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    resource_class: service_quota
+    role: ci
+    unit: ci_minutes
+    planned_amount: 25
+    remaining_amount: 25
+    criticality: required
+    status: active

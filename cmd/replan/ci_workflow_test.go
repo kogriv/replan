@@ -10,7 +10,7 @@ func TestCIWorkflowRunsTheHardeningChecks(t *testing.T) {
 	root := filepath.Join("..", "..")
 	ci := readFileString(t, filepath.Join(root, ".github", "workflows", "ci.yml"))
 	for _, phrase := range []string{
-		`go-version: "1.26.11"`,
+		`go-version: "1.26.12"`,
 		"go test -race ./...",
 		"GOOS: windows",
 		"go test -c -o",

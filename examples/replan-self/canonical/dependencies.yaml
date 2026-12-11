@@ -1712,3 +1712,13 @@ dependencies:
       id: task.self.rerun-consumer-scheduler-comparison
     status: resolved
     criticality: required
+  - id: dependency.blocks.self-patch-ci-go-toolchain.self-allow-verified-relates-date-writeback
+    type: blocks
+    predecessor_ref:
+      kind: task
+      id: task.self.patch-ci-go-toolchain
+    successor_ref:
+      kind: task
+      id: task.self.allow-verified-relates-date-writeback
+    status: open
+    criticality: required

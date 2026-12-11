@@ -54,11 +54,26 @@ The lint baseline is clean, so the full local run must report zero issues.
 The CI lint job reports only findings newer than the previous commit or the
 pull-request merge base.
 
-CI (`.github/workflows/ci.yml`) uses Go 1.26.11. The Go job runs
+CI (`.github/workflows/ci.yml`) uses Go 1.26.12. The Go job runs
 `go test -race ./...`, compiles and vets for Windows, and runs `govulncheck`.
 The TaskJuggler job runs the tests whose names end in `WhenTJ3Available`
-after installing tj3. The release workflow runs `go test ./...` on Go 1.24.1
-before it builds the archives.
+after installing tj3.
+
+### Release toolchain decision
+
+The independent release workflow tests and builds archives with Go 1.24.1
+and `GOTOOLCHAIN=local`. The recorded v0.6.0 source commit (`249c5bb`) has
+the same pin, and the [publication evidence](../../examples/replan-self/evidence/evidence.2026-W50.yaml)
+records verification of the published CLI archive and checksum manifest
+attestations.
+
+Before changing the release builder, decide how future releases will use a
+patched Go toolchain and how historical builds will select their original
+toolchain to reproduce published checksums. The CI `govulncheck` run covers
+the CI toolchain. Release toolchain security needs its own assessment.
+
+The published v0.6.0 Linux/amd64 archive matched its SHA256SUMS entry;
+`go version -m` on the extracted CLI confirmed `go1.24.1`.
 
 Validate the example project:
 
