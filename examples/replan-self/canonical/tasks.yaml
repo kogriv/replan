@@ -9811,8 +9811,16 @@ tasks:
     description: 'Unblock guarded date writeback verification: use Go 1.26.12 in CI, run all CI jobs including govulncheck, and assess the independent release compiler and historical reproducibility. No publication or live date changes.'
     type: implementation
     tracking_status: in_progress
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
     resource_demands:
       - kind: resource_demand
         id: resource_demand.patch-ci-go-toolchain.codex
       - kind: resource_demand
         id: resource_demand.patch-ci-go-toolchain.ci
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2436"
+        url: https://op.example.internal/work_packages/2436
