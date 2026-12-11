@@ -277,3 +277,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.compare-agent-estimate-calibrations
+  - id: evidence.self.accept-compare-agent-estimate-calibrations
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-11T17:24:29+07:00"
+    confidence: observed
+    summary: Owner accepted the comparison and explicitly retained the existing coefficients. No live OpenProject date writes, push or publication authorized; no review time stated.
+    targets:
+      - kind: task
+        id: task.self.compare-agent-estimate-calibrations

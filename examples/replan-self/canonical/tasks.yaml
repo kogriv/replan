@@ -9850,7 +9850,9 @@ tasks:
     title: Compare current and candidate agent-hour calibration on matched tasks
     description: Compare the currently approved and candidate agent-hour estimates on identical frozen baselines. Report errors and bias on all usable tasks and separately on measured-only actuals; distinguish descriptive fit from out-of-sample performance. Do not approve or apply any calibration or change live dates.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
+    planned_start: "2026-12-11"
+    planned_finish: "2026-12-11"
     assignee_hint:
       kind: resource
       id: resource.human.maintainer

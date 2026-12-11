@@ -20769,4 +20769,4 @@ resource_demands:
     planned_amount: 0.75
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
