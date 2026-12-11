@@ -87,7 +87,8 @@ class VerifyReleaseTest(unittest.TestCase):
 
     def scanner(self, target, *, metadata_go=GO, main_path="github.com/kogriv/replan/cmd/replan",
                 scanner_version="v1.10.0", scan_mode="binary", protocol="v1.0.0",
-                scan_level="symbol", output=None, extra=""):
+                scan_level="symbol", output=None,
+                sbom=json.dumps({"SBOM": {"go_version": f"go{GO}"}}), extra=""):
         def command(args, **kwargs):
             binary = Path(args[-1])
             self.assertEqual(binary.read_bytes(), PAYLOAD)
@@ -108,7 +109,13 @@ class VerifyReleaseTest(unittest.TestCase):
                 "protocol_version": protocol, "scan_mode": scan_mode, "scan_level": scan_level,
                 "scanner_name": "govulncheck", "scanner_version": scanner_version,
                 "db": "https://vuln.go.dev", "db_last_modified": "2026-12-10T12:00:00Z",
-            }}, indent=2) + "\n" + extra
+            }}, indent=2) + "\n" + "\n".join((
+                sbom,
+                '{"progress":{"message":"Fetching vulnerabilities"}}',
+                '{"osv":{"id":"GO-TEST"}}',
+                '{"progress":{"message":"Checking the binary"}}',
+                extra,
+            ))
         return command
 
     def verify(self):
@@ -187,8 +194,11 @@ class VerifyReleaseTest(unittest.TestCase):
             ("linux/amd64", {"protocol": "v2.0.0"}, "configuration mismatch"),
             ("linux/amd64", {"scan_level": "module"}, "configuration mismatch"),
             ("linux/amd64", {"output": ""}, "configuration mismatch"),
-            ("linux/amd64", {"extra": '{"sbom":{"go_version":"go1.27.4"}}'}, "SBOM mismatch"),
-            ("linux/amd64", {"extra": '{"sbom":null}'}, "invalid govulncheck sbom"),
+            ("linux/amd64", {"sbom": ""}, "SBOM mismatch"),
+            ("linux/amd64", {"sbom": '{"SBOM":{"go_version":"go1.27.4"}}'}, "SBOM mismatch"),
+            ("linux/amd64", {"sbom": '{"SBOM":null}'}, "invalid govulncheck SBOM"),
+            ("linux/amd64", {"sbom": '{"sbom":{}}'}, "invalid govulncheck sbom"),
+            ("linux/amd64", {"extra": json.dumps({"SBOM": {"go_version": f"go{GO}"}})}, "SBOM mismatch"),
             ("linux/amd64", {"extra": "{"}, "Expecting"),
             ("linux/amd64", {"extra": '{"finding":null}'}, "invalid govulncheck finding"),
             ("linux/amd64", {"extra": '{"finding":{"osv":"GO-TEST"}}'}, "reported findings: GO-TEST"),
@@ -198,13 +208,3 @@ class VerifyReleaseTest(unittest.TestCase):
                 verify_release.subprocess, "check_output", side_effect=self.scanner(target, **options),
             ), self.assertRaisesRegex(ValueError, error):
                 self.verify()
-
-    def test_accepts_matching_optional_sbom(self):
-        binary_dir = self.cli.parent / "binary"
-        binary_dir.mkdir()
-        binary = binary_dir / "replan"
-        binary.write_bytes(PAYLOAD)
-        with patch.object(verify_release.subprocess, "check_output", side_effect=self.scanner(
-            "linux/amd64", extra=json.dumps({"sbom": {"go_version": f"go{GO}"}}),
-        )):
-            verify_release.scan_binary(binary, "linux/amd64", GO, {})

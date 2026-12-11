@@ -114,12 +114,12 @@ def scan_binary(binary, target, version, env):
         if not isinstance(message, dict) or len(message) != 1:
             raise ValueError("invalid govulncheck message")
         kind, payload = next(iter(message.items()))
-        if kind not in ("config", "progress", "sbom", "osv", "finding") or not isinstance(payload, dict):
+        if kind not in ("config", "progress", "SBOM", "osv", "finding") or not isinstance(payload, dict):
             raise ValueError(f"invalid govulncheck {kind} message")
         if "config" in message:
             config.append(message["config"])
-        if "sbom" in message:
-            sboms.append(message["sbom"])
+        if "SBOM" in message:
+            sboms.append(message["SBOM"])
         if "finding" in message:
             findings.append(message["finding"])
     expected = {
@@ -133,8 +133,7 @@ def scan_binary(binary, target, version, env):
         config[0].get(key) != value for key, value in expected.items()
     ):
         raise ValueError(f"govulncheck configuration mismatch: {config}")
-    # Binary mode can emit only config on a clean scan.
-    if sboms and (len(sboms) != 1 or sboms[0].get("go_version") != f"go{version}"):
+    if len(sboms) != 1 or sboms[0].get("go_version") != f"go{version}":
         raise ValueError(f"govulncheck SBOM mismatch for Go {version}: {sboms}")
     # JSON mode can return success even when it reports vulnerabilities.
     if findings:

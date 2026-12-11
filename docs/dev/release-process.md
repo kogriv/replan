@@ -91,8 +91,8 @@ on Windows.
 
 The verifier checks the embedded main path `github.com/kogriv/replan/cmd/replan`,
 Go patch and target. It runs govulncheck v1.10.0 in binary mode and requires
-protocol v1.0.0 at symbol scan level. A clean scan can return configuration
-alone. If an SBOM is present, its Go version must match. Scanner errors,
+protocol v1.0.0 at symbol scan level and exactly one `SBOM` JSON message
+whose `go_version` matches the pinned Go patch. Scanner errors,
 invalid output and findings fail verification. Archive binaries are never
 executed by the verifier. It needs the pinned local Go toolchain and access
 to the Go vulnerability database. Use these exact verified archive files for
