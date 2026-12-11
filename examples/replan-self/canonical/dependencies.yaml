@@ -1720,5 +1720,5 @@ dependencies:
     successor_ref:
       kind: task
       id: task.self.allow-verified-relates-date-writeback
-    status: open
+    status: resolved
     criticality: required

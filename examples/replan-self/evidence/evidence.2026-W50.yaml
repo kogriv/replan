@@ -163,3 +163,38 @@ evidence:
     targets:
       - kind: task
         id: task.self.allow-verified-relates-date-writeback
+  - id: evidence.self.patch-ci-go-toolchain-implementation
+    type: agent_observation
+    url: https://github.com/kogriv/replan/commit/ad70e28
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T14:43:50+07:00"
+    summary: All four CI jobs now pin Go 1.26.12. The delegated implementation turn took 58.871 seconds, excluding coordinator work. The published v0.6.0 Linux/amd64 archive matched its SHA256SUMS entry; go version -m confirmed go1.24.1. No release workflow, assets or tags changed.
+    targets:
+      - kind: task
+        id: task.self.patch-ci-go-toolchain
+  - id: evidence.self.patch-ci-go-toolchain-fixture
+    type: agent_observation
+    url: https://github.com/kogriv/replan/actions/runs/48738453167
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T14:47:47+07:00"
+    summary: Initial CI consumed 9 rounded job minutes. A missing sanitized work package for this new task failed overlay coverage before the security scan. Delegated fixture correction took 66.447 seconds. The exact failing test passed locally after commit 01f9752; no tests weakened.
+    targets:
+      - kind: task
+        id: task.self.patch-ci-go-toolchain
+  - id: evidence.self.patch-ci-go-toolchain-green
+    type: agent_observation
+    url: https://github.com/kogriv/replan/actions/runs/48739223659
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T14:54:57+07:00"
+    summary: All four CI jobs passed at 01f9752, including race tests, smoke, Windows checks and govulncheck with Go 1.26.12. This run used 14 CI minutes (23 with the initial attempt), attributed to the toolchain task only. The technical CI gate for guarded date writeback is satisfied. Both tasks await operator acceptance. No live dates or released artifacts changed.
+    targets:
+      - kind: task
+        id: task.self.patch-ci-go-toolchain
+      - kind: task
+        id: task.self.allow-verified-relates-date-writeback

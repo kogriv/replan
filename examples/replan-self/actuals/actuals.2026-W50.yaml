@@ -131,3 +131,91 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.allow-verified-relates-date-writeback-ci
+  - id: actual.self-patch-ci-go-toolchain.ai-codex-local.20261211T1443580700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.patch-ci-go-toolchain
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.patch-ci-go-toolchain.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.01635
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-11T14:43:58+07:00"
+    status_date: "2026-12-11"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.patch-ci-go-toolchain-implementation
+  - id: actual.self-patch-ci-go-toolchain.ci-github-actions.20261211T1447490700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.patch-ci-go-toolchain
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.patch-ci-go-toolchain.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 9
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-11T14:47:49+07:00"
+    status_date: "2026-12-11"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.patch-ci-go-toolchain-fixture
+  - id: actual.self-patch-ci-go-toolchain.ai-codex-local.20261211T1447500700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.patch-ci-go-toolchain
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.patch-ci-go-toolchain.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.01846
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-11T14:47:50+07:00"
+    status_date: "2026-12-11"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.patch-ci-go-toolchain-fixture
+  - id: actual.self-patch-ci-go-toolchain.ci-github-actions.20261211T1454590700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.patch-ci-go-toolchain
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.patch-ci-go-toolchain.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 14
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-11T14:54:59+07:00"
+    status_date: "2026-12-11"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.patch-ci-go-toolchain-green
