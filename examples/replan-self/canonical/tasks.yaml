@@ -9830,7 +9830,9 @@ tasks:
     title: Use patched Go for future release artifacts and preserve historical rebuilds
     description: Pin a patched Go toolchain for future CLI and agent-kit release builds; preserve exact historical toolchains and compare existing archive checksums. Verify a local candidate and scan release artifacts. Do not push tags or publish release assets.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
+    planned_start: "2026-12-11"
+    planned_finish: "2026-12-11"
     assignee_hint:
       kind: resource
       id: resource.human.maintainer

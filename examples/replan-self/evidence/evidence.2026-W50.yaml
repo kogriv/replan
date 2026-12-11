@@ -254,3 +254,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.patch-release-go-toolchain
+  - id: evidence.self.accept-patch-release-go-toolchain
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-11T17:10:55+07:00"
+    confidence: observed
+    summary: Owner explicitly accepted in chat. No live OpenProject date writes or publication authorized. Executor actuals already recorded; no review time stated.
+    targets:
+      - kind: task
+        id: task.self.patch-release-go-toolchain
