@@ -115,3 +115,29 @@ evidence:
     targets:
       - kind: task
         id: task.self.prove-openproject-relates-date-independence
+  - id: evidence.self.accept-classify-openproject-date-writeback-blockers
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-11T10:27:20+07:00"
+    confidence: observed
+    summary: Maintainer explicitly accepted the completed work. Executor and CI actuals, where applicable, were already recorded; no additional review time was stated.
+    targets:
+      - kind: task
+        id: task.self.classify-openproject-date-writeback-blockers
+  - id: evidence.self.accept-prove-openproject-relates-date-independence
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-11T10:28:17+07:00"
+    confidence: observed
+    summary: Maintainer explicitly accepted the completed work. Executor and CI actuals, where applicable, were already recorded; no additional review time was stated.
+    targets:
+      - kind: task
+        id: task.self.prove-openproject-relates-date-independence

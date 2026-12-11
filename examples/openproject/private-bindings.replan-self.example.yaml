@@ -2015,3 +2015,9 @@ openproject_private_bindings:
         object_type: work_package
         object_id: "2434"
         url: https://op.example.internal/work_packages/2434
+    - replan_task_id: task.self.allow-verified-relates-date-writeback
+      source_ref:
+        source: openproject
+        object_type: work_package
+        object_id: "2435"
+        url: https://op.example.internal/work_packages/2435

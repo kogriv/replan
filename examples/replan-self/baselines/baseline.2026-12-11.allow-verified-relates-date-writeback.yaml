@@ -1,0 +1,37 @@
+baseline:
+  id: baseline.2026-12-11.allow-verified-relates-date-writeback
+  name: 'Verified informational links: date write-back policy'
+  scope: tasks
+  created_at: "2026-12-11T10:30:58+07:00"
+  approved_at: "2026-12-11T10:30:58+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  status_date: "2026-12-11"
+  included_tasks:
+    - kind: task
+      id: task.self.allow-verified-relates-date-writeback
+      planned_start: "2026-12-11"
+      planned_finish: "2026-12-11"
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.allow-verified-relates-date-writeback.codex
+      task: task.self.allow-verified-relates-date-writeback
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 1
+    - kind: resource_demand
+      id: resource_demand.allow-verified-relates-date-writeback.ci
+      task: task.self.allow-verified-relates-date-writeback
+      resource: resource.ci.github-actions
+      unit: ci_minutes
+      planned_amount: 25
+    - kind: resource_demand
+      id: resource_demand.allow-verified-relates-date-writeback.local-dev
+      task: task.self.allow-verified-relates-date-writeback
+      resource: resource.environment.local-dev
+      unit: concurrent_slots
+      planned_amount: 1
+  seal:
+    algorithm: sha256
+    digest: e84beca2b51b675def845e88037cc443e7d7fd854007137418232bf27e4de347

@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 334,
-  "count": 334,
+  "total": 335,
+  "count": 335,
   "_embedded": {
     "elements": [
       {
@@ -9647,7 +9647,7 @@
         "estimatedTime": "PT0H",
         "spentTime": "PT0H",
         "startDate": "2026-12-10",
-        "dueDate": "2026-12-10",
+        "dueDate": "2026-12-11",
         "_links": {
           "self": {
             "href": "/api/v3/work_packages/2433"
@@ -9680,6 +9680,35 @@
         "_links": {
           "self": {
             "href": "/api/v3/work_packages/2434"
+          },
+          "status": {
+            "title": "New"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2435,
+        "subject": "Allow date write-back across verified informational relations",
+        "description": {
+          "raw": "Permit an explicitly applied date push when extra informational relates links are the only otherwise blocking drift and both endpoints have verified unique live and canonical identities. Show every such link as a warning. Retain all other blockers, stale date checks, review gates, fixture restrictions and partial-write reporting. Verify positive PATCH readback and mixed or ambiguous cases with zero writes. No change to production plans, deployments or other helpers."
+        },
+        "status": {
+          "name": "New"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "2026-12-11",
+        "dueDate": "2026-12-11",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2435"
           },
           "status": {
             "title": "New"

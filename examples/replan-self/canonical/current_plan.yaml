@@ -677,3 +677,5 @@ current_plan:
       id: task.self.classify-openproject-date-writeback-blockers
     - kind: task
       id: task.self.prove-openproject-relates-date-independence
+    - kind: task
+      id: task.self.allow-verified-relates-date-writeback
