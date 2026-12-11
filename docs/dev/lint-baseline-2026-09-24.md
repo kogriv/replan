@@ -10,8 +10,8 @@ v2.13.2; shell policy in [`../../.shellcheckrc`](../../.shellcheckrc).
 ## How the gate works
 
 CI runs on every push to `main` and on pull requests (`.github/workflows/ci.yml`).
-The lint job runs golangci-lint v2.13.2 on findings new since the previous
-commit, or since the pull-request merge base, and `shellcheck` with no
+The lint job runs the workflow-pinned golangci-lint on findings new since the
+previous commit, or since the pull-request merge base, and `shellcheck` with no
 baseline. The local gate runs `golangci-lint run ./...` without a new-issues
 selector. Since the baseline was cleared on 2026-10-27, every finding fails
 that full run.

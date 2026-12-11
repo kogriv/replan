@@ -17,8 +17,8 @@ commands. Changes to CLI behavior should also start with
 
 - Go 1.24 or newer, as declared in `go.mod`.
 - Python 3 for the OpenProject and agent helper modules and their tests.
-- `golangci-lint` v2.13.2 for the full Go lint gate. The version is pinned in
-  `.golangci.yml` and the GitHub Actions workflow.
+- `golangci-lint` v2.16.0 for the full Go lint gate, as pinned in
+  `.github/workflows/ci.yml`.
 - ShellCheck for `scripts/*.sh` and `scripts/lib/*.sh`.
 - TaskJuggler's `tj3` command for TaskJuggler validation and planning checks.
   GitHub Actions installs TaskJuggler 3.8.4. The core CLI and ordinary tests do

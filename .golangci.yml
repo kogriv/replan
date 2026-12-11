@@ -1,8 +1,8 @@
 # Pinned lint configuration (task.self.add-go-lint-baseline-and-ci-gate).
 # CI runs this config on every push to main and on pull requests. That job
 # reports findings new since the previous commit, or since the merge base on
-# a pull request. The local gate runs the full golangci-lint v2.13.2 check;
-# the clean baseline means every finding fails that full run.
+# a pull request. The local gate runs the full check with the CI-pinned version.
+# The clean baseline means every finding fails that full run.
 # Thresholds flag real hotspots without reporting the ordinary size of a
 # command handler.
 version: "2"

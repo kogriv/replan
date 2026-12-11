@@ -70,7 +70,7 @@ jobs:
       - name: golangci-lint, new findings only
         uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.13.2
+          version: v2.16.0
           args: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && format('--new-from-rev={0}', github.event.before) || '--new-from-merge-base=origin/main' }}
 
       - name: shellcheck
