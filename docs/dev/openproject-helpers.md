@@ -243,21 +243,32 @@ has a `count` and an `indices` array of zero-based positions in
 `blocked_actions`, in the original order. Every blocker appears in one group.
 Empty groups have a count of zero and an empty array.
 
-- `informational_relates` identifies extra live `relates` links with a
-  positive relation ID and two distinct matched task IDs.
+- `informational_relates` identifies extra live `relates` links whose
+  candidate endpoints agree with unique canonical tasks, live work packages
+  and private task bindings. This group remains visible when other drift
+  blocks the push.
 - `dependency` covers extra live blocking or scheduling relations
   (`blocks` and `finish_to_start`), missing dependency bindings or live
   dependencies, and relation binding mismatches.
-- `work_package_identity` covers missing or extra work packages, title
-  drift, and missing or duplicate task bindings or a missing bindings file.
+- `work_package_identity` covers missing, extra or duplicate work packages,
+  title drift, missing or duplicate task bindings, a missing bindings file,
+  and duplicate canonical or planned task IDs.
 - `other` covers remaining blockers, including import errors, stale live
-  dates, and extra relations whose type or identity cannot be classified.
+  dates, and ambiguous or malformed relations.
 
-The groups are diagnostic. Every entry in `blocked_actions` still prevents
-apply, including an informational `relates` link on its own. Classification
-does not authorize applying a pending date write.
+When the only blockers are extra informational `relates` links, the date
+helper compares the import with the raw IDs, types and endpoint order of
+all live relations touching the imported project. Unsupported project
+relations, invalid endpoint links and any collection difference block the
+waiver. This catches unsupported rows the importer skips and duplicates it
+can collapse.
+Each verified link then appears in both preview and apply JSON as an
+`extra_informational_relates` warning with the relation, task and work-package
+IDs. The normal reviewed `REPLAN_APPLY=1` flow can push dates. Any other
+blocking drift keeps the whole date push blocked. The strict drift check can
+still report the extra links after a successful push.
 
-**Runtime evidence for a future policy decision.** On a disposable
+**Scheduling evidence for the date-push policy.** On a disposable
 OpenProject 17.6.0 with a fresh database and the default working week, we
 moved a manually scheduled source from January 7-8 to January 14-15, 2030.
 Each case used a separate pair, the date writer's PATCH payload builder, the
@@ -277,13 +288,12 @@ predecessor or children. To reproduce, cache the three images listed in
 on a local Docker host and run the script. It prints the observed dates as
 JSON and discards the synthetic database. No live credentials are needed.
 
-This is evidence about scheduling, not permission to change a plan. It does
-not cover other versions, calendar exceptions, hierarchies, concurrent edits
-or arbitrary dependency graphs. A separate policy decision could let a
-verified extra `relates` link remain a visible warning instead of blocking
-a date push. It must not waive identity or binding errors, unknown links,
-real dependency drift or any other coexisting blocker; the default apply
-gate is unchanged.
+The runtime cases cover the default working week and the scheduling setups
+above on OpenProject 17.6.0.
+
+<!-- openproject_sync_pending: Record the approved date-push relates policy
+implementation, including the full project relation readback guard, in the
+dogfood backlog when OpenProject access is available. -->
 
 The writers read the instance's recurring working week once per helper run
 from `GET /api/v3/days/week`, using the shared OpenProject timeout and retry

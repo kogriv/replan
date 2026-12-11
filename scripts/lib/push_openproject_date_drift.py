@@ -1,10 +1,12 @@
 """Moved from scripts/push-openproject-date-drift.sh (GAP-018). Invoked as `python3 -m push_openproject_date_drift`."""
 import json
 import os
-import sys
+import re
+from collections import Counter, defaultdict
+from urllib.parse import urlsplit
 
 import yaml
-from openproject_http import OpenProjectClient, Settings
+from openproject_http import OpenProjectClient, Settings, openproject_collect_pages
 import helper_envelope
 import import_candidates
 import openproject_bindings
@@ -74,19 +76,152 @@ def dependency_key(dep):
         as_text((dep.get("successor_ref") or {}).get("id")),
     )
 
-def is_informational_relate(candidate):
-    # Check the candidate before dependency_key coerces endpoint values to strings.
-    relation_id = as_text(candidate.get("source_id"))
-    predecessor = candidate.get("predecessor_task_id")
-    successor = candidate.get("successor_task_id")
-    return (
-        candidate.get("dependency_type") == "relates"
-        and candidate.get("relation_type", "relates") == "relates"
-        and relation_id.isascii() and relation_id.isdecimal()
-        and bool(relation_id.lstrip("0"))
-        and all(isinstance(item, str) and item.strip() for item in (predecessor, successor))
-        and predecessor != successor
+def live_dependency_key(candidate):
+    return import_candidates.dependency_key(
+        candidate.get("dependency_type"),
+        candidate.get("predecessor_task_id"),
+        candidate.get("successor_task_id"),
     )
+
+def positive_id(value):
+    return type(value) in (str, int) and re.fullmatch(r"[1-9][0-9]*", str(value)) is not None
+
+def source_bindings(document, collection, object_type):
+    for binding in openproject_bindings.root(document)[collection]:
+        ref = binding.get("source_ref") or {}
+        if ref.get("source") == "openproject" and ref.get("object_type") == object_type:
+            yield binding, as_text(ref.get("object_id"))
+
+def relate_endpoints(candidate):
+    # The importer preserves from/to order for relates, even though its
+    # dependency comparison key is symmetric.
+    if candidate.get("dependency_type") != "relates" or candidate.get("relation_type") != "relates":
+        return ()
+    if not positive_id(candidate.get("source_id")):
+        return ()
+    endpoints = []
+    for side, direction in (("predecessor", "from"), ("successor", "to")):
+        task_id = candidate.get(f"{side}_task_id")
+        raw_id = candidate.get(f"{direction}_work_package_id")
+        source_id = candidate.get(f"{side}_source_id")
+        if not isinstance(task_id, str) or not positive_id(raw_id) or not positive_id(source_id):
+            return ()
+        if as_text(source_id) != as_text(raw_id):
+            return ()
+        endpoints.append((task_id, as_text(raw_id)))
+    if endpoints[0][0] == endpoints[1][0] or endpoints[0][1] == endpoints[1][1]:
+        return ()
+    return endpoints
+
+def http_origin(url):
+    default_ports = {"http": 80, "https": 443}
+    if url.scheme not in default_ports or not url.hostname or "@" in url.netloc:
+        return None
+    port = url.port
+    return url.scheme, url.hostname, port if port is not None else default_ports[url.scheme]
+
+def relation_link_origins():
+    base = urlsplit(base_url)
+    origins = {http_origin(base)}
+    if host_header:
+        proxy = urlsplit(f"{forwarded_proto or base.scheme}://{host_header}")
+        origins.add(http_origin(proxy))
+    return origins - {None}
+
+def raw_endpoint_id(relation, direction, origins):
+    links = relation.get("_links")
+    link = links.get(direction) if isinstance(links, dict) else None
+    href = link.get("href") if isinstance(link, dict) else None
+    if not isinstance(href, str) or re.search(r"[\s\x00-\x1f\x7f?#]", href):
+        return ""
+    try:
+        url = urlsplit(href)
+        if url.scheme or url.netloc:
+            if http_origin(url) not in origins:
+                return ""
+        elif href != url.path:
+            return ""
+    except ValueError:
+        return ""
+    match = re.fullmatch(r"/api/v3/work_packages/([1-9][0-9]*)", url.path)
+    return match[1] if match else ""
+
+def read_raw_relations():
+    total = None
+
+    def fetch_page(offset, size):
+        nonlocal total
+        _, page = client.request_json(
+            "GET", f"/api/v3/relations?filters=%5B%5D&pageSize={size}&offset={offset}",
+            expected=(200,),
+        )
+        page_total = page.get("total")
+        rows = (page.get("_embedded") or {}).get("elements")
+        if (
+            page.get("errors") or page.get("_type") == "Error"
+            or type(page_total) is not int or page_total < 0 or not isinstance(rows, list)
+            or (total is not None and total != page_total)
+        ):
+            raise ValueError("Invalid or changing OpenProject relation collection")
+        total = page_total
+        return page
+
+    relations = openproject_collect_pages(fetch_page, 500)
+    if len(relations) != total:
+        raise ValueError("Incomplete OpenProject relation collection")
+    return relations
+
+def verify_live_relates(actions, candidates, work_package_ids):
+    # The importer omits unsupported types and deduplicates symmetric relates.
+    # Compare raw IDs, types and directions for the entire project slice.
+    origins = relation_link_origins()
+    raw_id_counts = Counter()
+    project_rows = []
+    invalid_endpoints = False
+    for relation in read_raw_relations():
+        relation_id = as_text(relation.get("id"))
+        rel_type = relation.get("type")
+        from_id = raw_endpoint_id(relation, "from", origins)
+        to_id = raw_endpoint_id(relation, "to", origins)
+        raw_id_counts[relation_id] += 1
+        if not from_id or not to_id:
+            invalid_endpoints = True  # Project membership cannot be ruled out.
+        if from_id in work_package_ids or to_id in work_package_ids:
+            if (
+                not positive_id(relation.get("id")) or not isinstance(rel_type, str)
+                or rel_type.strip() not in ("relates", "blocks", "blocked", "precedes", "follows")
+            ):
+                raise ValueError("Invalid OpenProject relation ID or unsupported type")
+            project_rows.append((relation_id, rel_type, from_id, to_id))
+
+    raw_rows = Counter(project_rows)
+    imported_rows = Counter(
+        (as_text(candidate.get("source_id")), candidate.get("relation_type"),
+         as_text(candidate.get("from_work_package_id")), as_text(candidate.get("to_work_package_id")))
+        for candidate in candidates
+    )
+    relates_tuple_counts = Counter(
+        tuple(sorted(row[2:])) for row in project_rows if row[1].strip() == "relates"
+    )
+    for action in actions:
+        from_id = action["from_work_package_id"]
+        to_id = action["to_work_package_id"]
+        relation_id = action["relation_id"]
+        if (
+            raw_id_counts[relation_id] != 1
+            or raw_rows[(relation_id, "relates", from_id, to_id)] != 1
+            or relates_tuple_counts[tuple(sorted((from_id, to_id)))] != 1
+        ):
+            action["relation_verification"] = "missing_conflicting_or_duplicate_live_relation"
+    if any("relation_verification" in action for action in actions):
+        return False
+    if invalid_endpoints or raw_rows != imported_rows or any(
+        raw_id_counts[row[0]] != 1 for row in project_rows
+    ):
+        for action in actions:
+            action["relation_verification"] = "live_relation_collection_differs_from_import"
+        return False
+    return True
 
 def group_blocked_actions(actions, informational_indices):
     groups = {
@@ -103,7 +238,8 @@ def group_blocked_actions(actions, informational_indices):
         ):
             category = "dependency"
         elif reason in ("missing_task_binding", "missing_live_work_package", "title_drift", "extra_live_work_package") or (
-            kind in ("missing_private_bindings", "duplicate_task_binding")
+            kind in ("missing_private_bindings", "duplicate_task_binding", "duplicate_work_package_binding")
+            or reason in ("duplicate_canonical_task", "duplicate_planned_task", "duplicate_live_work_package")
         ):
             category = "work_package_identity"
         else:
@@ -127,10 +263,12 @@ planned_task_ids = [
     if item.get("kind") == "task" and item.get("id")
 ]
 planned_task_set = set(planned_task_ids)
+canonical_tasks = defaultdict(list)
+for task in tasks_doc.get("tasks") or []:
+    canonical_tasks[task.get("id", "")].append(task)
 local_tasks = {
-    task.get("id", ""): task
-    for task in tasks_doc.get("tasks") or []
-    if task.get("id", "") in planned_task_set
+    task_id: rows[0] for task_id, rows in canonical_tasks.items()
+    if task_id in planned_task_set and len(rows) == 1
 }
 local_deps = [
     dep for dep in deps_doc.get("dependencies") or []
@@ -149,17 +287,41 @@ bindings_loaded = os.path.exists(bindings_path)
 task_wp_by_id = {}
 dep_relation_by_id = {}
 binding_errors = []
+task_binding_counts = Counter()
+wp_binding_counts = Counter()
+relation_binding_counts = Counter()
+dependency_binding_counts = Counter()
 if bindings_loaded:
     bindings_doc = openproject_bindings.load(bindings_path)
-    task_wp_by_id, _ = openproject_bindings.task_maps(bindings_doc, duplicate_task_errors=binding_errors)
+    task_wp_by_id, _ = openproject_bindings.task_maps(bindings_doc)
     dep_relation_by_id, _ = openproject_bindings.dependency_maps(bindings_doc)
+    for binding, wp_id in source_bindings(bindings_doc, "tasks", "work_package"):
+        task_binding_counts[binding.get("replan_task_id")] += 1
+        wp_binding_counts[wp_id] += 1
+    for binding, relation_id in source_bindings(bindings_doc, "dependencies", "relation"):
+        dependency_binding_counts[binding.get("replan_dependency_id")] += 1
+        relation_binding_counts[relation_id] += 1
+    for task_id, count in task_binding_counts.items():
+        if task_id and count > 1:
+            binding_errors.append({"kind": "duplicate_task_binding", "task_id": task_id})
+    for wp_id, count in wp_binding_counts.items():
+        if wp_id and count > 1:
+            binding_errors.append({"kind": "duplicate_work_package_binding", "work_package_id": wp_id})
+    for dep_id, count in dependency_binding_counts.items():
+        if dep_id and count > 1:
+            binding_errors.append({"reason": "duplicate_dependency_binding", "dependency_id": dep_id})
+    for relation_id, count in relation_binding_counts.items():
+        if relation_id and count > 1:
+            binding_errors.append({"reason": "duplicate_relation_binding", "relation_id": relation_id})
 else:
     binding_errors.append({"kind": "missing_private_bindings", "path": bindings_path})
 
 task_candidates = result.get("task_candidates") or []
 dep_candidates = result.get("dependency_candidates") or []
 require_dependency_check = (not fixture_mode) or bool(dep_candidates)
-candidate_by_wp = {as_text(item.get("source_id")): item for item in task_candidates if item.get("source_id") is not None}
+candidates_by_wp = defaultdict(list)
+for candidate in task_candidates:
+    candidates_by_wp[as_text(candidate.get("source_id"))].append(candidate)
 local_task_by_title = {norm(task.get("title", "")): task_id for task_id, task in local_tasks.items()}
 bound_wp_set = set(task_wp_by_id.values())
 
@@ -168,7 +330,22 @@ informational_indices = set()
 review = []
 planned = []
 
-for task_id in planned_task_ids:
+verified_endpoints = set()
+canonical_wp_claims = defaultdict(list)
+for task_id, rows in canonical_tasks.items():
+    for task in rows:
+        for ref in task.get("source_refs") or []:
+            if ref.get("source") == "openproject" and ref.get("object_type") == "work_package":
+                wp_id = as_text(ref.get("object_id"))
+                if wp_id in candidates_by_wp:
+                    canonical_wp_claims[wp_id].append(task_id)
+canonical_claim_counts = Counter(task_id for claims in canonical_wp_claims.values() for task_id in claims)
+
+for task_id, plan_count in Counter(planned_task_ids).items():
+    if plan_count > 1 or len(canonical_tasks[task_id]) > 1:
+        reason = "duplicate_planned_task" if plan_count > 1 else "duplicate_canonical_task"
+        blocked.append({"task_id": task_id, "reason": reason})
+        continue
     task = local_tasks.get(task_id)
     if not task:
         continue
@@ -176,10 +353,14 @@ for task_id in planned_task_ids:
     if not wp_id:
         blocked.append({"task_id": task_id, "reason": "missing_task_binding"})
         continue
-    candidate = candidate_by_wp.get(wp_id)
-    if not candidate:
+    candidates = candidates_by_wp.get(wp_id, [])
+    if len(candidates) > 1:
+        blocked.append({"task_id": task_id, "work_package_id": wp_id, "reason": "duplicate_live_work_package"})
+        continue
+    if not candidates:
         blocked.append({"task_id": task_id, "work_package_id": wp_id, "reason": "missing_live_work_package"})
         continue
+    candidate = candidates[0]
     if norm(candidate.get("title", "")) != norm(task.get("title", "")):
         blocked.append({
             "task_id": task_id,
@@ -189,6 +370,27 @@ for task_id in planned_task_ids:
             "openproject_title": candidate.get("title", ""),
         })
         continue
+
+    # Private bindings identify live work packages even in projects with
+    # sanitized canonical refs. Any claim about an actual live ID must agree.
+    candidate_refs = [
+        ref.get("object_id") for ref in candidate.get("source_refs") or []
+        if ref.get("source") == "openproject" and ref.get("object_type") == "work_package"
+    ]
+    if (
+        task_binding_counts[task_id] == wp_binding_counts[wp_id] == 1
+        and positive_id(candidate.get("source_id"))
+        and candidate.get("matched_task_id", task_id) == task_id
+        and candidate.get("source", "openproject") == "openproject"
+        and candidate.get("object_type", "work_package") == "work_package"
+        and (not candidate_refs or (
+            len(candidate_refs) == 1 and positive_id(candidate_refs[0])
+            and as_text(candidate_refs[0]) == wp_id
+        ))
+        and canonical_wp_claims[wp_id] in ([], [task_id])
+        and canonical_claim_counts[task_id] == len(canonical_wp_claims[wp_id])
+    ):
+        verified_endpoints.add((task_id, wp_id))
 
     from_start = as_text(candidate.get("start_date"))
     from_due = as_text(candidate.get("due_date"))
@@ -227,36 +429,30 @@ for candidate in task_candidates:
     })
 
 if require_dependency_check:
-    local_dep_tuples = {}
+    local_dep_keys = Counter(dependency_key(dep) for dep in expected_local_deps)
+    local_dep_ids = Counter(as_text(dep.get("id")) for dep in expected_local_deps)
+    local_dep_tuples = {dependency_key(dep) for dep in expected_local_deps}
     for dep in expected_local_deps:
-        local_dep_tuples[dependency_key(dep)] = dep.get("id", "")
+        key = dependency_key(dep)
+        dep_id = as_text(dep.get("id"))
+        if local_dep_keys[key] > 1 or local_dep_ids[dep_id] > 1:
+            blocked.append({"dependency_id": dep_id, "reason": "ambiguous_canonical_dependency"})
 
-    live_dep_tuples = {}
+    live_dep_tuples = defaultdict(list)
+    live_dep_by_relation = defaultdict(list)
     for dep in dep_candidates:
-        key = import_candidates.dependency_key(
-            as_text(dep.get("dependency_type")),
-            as_text(dep.get("predecessor_task_id")),
-            as_text(dep.get("successor_task_id")),
-        )
-        live_dep_tuples[key] = dep
+        live_dep_tuples[live_dependency_key(dep)].append(dep)
+        live_dep_by_relation[as_text(dep.get("source_id"))].append(dep)
 
-    live_dep_by_relation = {
-        as_text(dep.get("source_id")): dep
-        for dep in dep_candidates
-        if dep.get("source_id") is not None
-    }
     cancelled_live_keys = set()
     for dep in cancelled_local_deps:
         dep_id = as_text(dep.get("id"))
         key = dependency_key(dep)
         bound_relation_id = dep_relation_by_id.get(dep_id, "")
-        candidate = live_dep_tuples.get(key) or live_dep_by_relation.get(bound_relation_id)
-        if candidate:
-            candidate_key = import_candidates.dependency_key(
-                as_text(candidate.get("dependency_type")),
-                as_text(candidate.get("predecessor_task_id")),
-                as_text(candidate.get("successor_task_id")),
-            )
+        candidates = live_dep_tuples[key] or (live_dep_by_relation[bound_relation_id] if bound_relation_id else [])
+        if candidates:
+            candidate = candidates[-1]
+            candidate_key = live_dependency_key(candidate)
             cancelled_live_keys.add(candidate_key)
             relation_id = as_text(candidate.get("source_id")) or bound_relation_id
             warning = openproject_bindings.cancelled_dependency_warning(
@@ -299,8 +495,8 @@ if require_dependency_check:
                 "reason": "missing_dependency_binding",
             })
             continue
-        candidate = live_dep_tuples.get(key)
-        if not candidate:
+        candidates = live_dep_tuples[key]
+        if not candidates:
             blocked.append({
                 "dependency_id": dep_id,
                 "dependency_type": key[0],
@@ -310,8 +506,10 @@ if require_dependency_check:
             })
             continue
         bound_relation_id = dep_relation_by_id.get(dep_id, "")
-        source_id = as_text(candidate.get("source_id"))
-        if bound_relation_id and source_id and bound_relation_id != source_id:
+        if len(candidates) != 1:
+            continue  # Report every colliding candidate below.
+        source_id = as_text(candidates[0].get("source_id"))
+        if bound_relation_id != source_id:
             blocked.append({
                 "dependency_id": dep_id,
                 "bound_relation_id": bound_relation_id,
@@ -322,22 +520,83 @@ if require_dependency_check:
                 "reason": "relation_binding_mismatch",
             })
 
-    for key, candidate in live_dep_tuples.items():
-        if key not in local_dep_tuples and key not in cancelled_live_keys:
-            if is_informational_relate(candidate):
-                informational_indices.add(len(blocked))
-            blocked.append({
-                "relation_id": as_text(candidate.get("source_id")),
-                "dependency_type": key[0],
-                "predecessor_task_id": key[1],
-                "successor_task_id": key[2],
-                "reason": "extra_live_dependency",
+    for candidate in dep_candidates:
+        key = live_dependency_key(candidate)
+        relation_id = as_text(candidate.get("source_id"))
+        ambiguous = len(live_dep_tuples[key]) > 1 or (
+            relation_id and len(live_dep_by_relation[relation_id]) > 1
+        )
+        if key in cancelled_live_keys or (not ambiguous and key in local_dep_tuples):
+            continue
+        action = {
+            "relation_id": relation_id,
+            "dependency_type": key[0],
+            "predecessor_task_id": key[1],
+            "successor_task_id": key[2],
+            "reason": "ambiguous_live_dependency" if ambiguous else "extra_live_dependency",
+        }
+        if key[0] == "relates" or candidate.get("relation_type") == "relates":
+            action.update({
+                "relation_type": candidate.get("relation_type"),
+                "predecessor_task_id": candidate.get("predecessor_task_id"),
+                "successor_task_id": candidate.get("successor_task_id"),
+                "from_work_package_id": as_text(candidate.get("from_work_package_id")),
+                "to_work_package_id": as_text(candidate.get("to_work_package_id")),
             })
+        endpoints = relate_endpoints(candidate)
+        if not ambiguous and key[0] == "relates":
+            if (
+                not endpoints
+                or candidate.get("source", "openproject") != "openproject"
+                or candidate.get("object_type", "relation") != "relation"
+            ):
+                action["relation_verification"] = "malformed_relates_candidate"
+            elif not all(endpoint in verified_endpoints for endpoint in endpoints):
+                action["relation_verification"] = "unverified_task_endpoints"
+            elif relation_binding_counts[relation_id]:
+                action["relation_verification"] = "relation_already_bound"
+            else:
+                informational_indices.add(len(blocked))
+        blocked.append(action)
 
 for item in binding_errors:
     blocked.append(item)
 for err in errors:
     blocked.append({"reason": "openproject_import_error", "code": err.get("code", ""), "message": err.get("message", "")})
+
+if (
+    not fixture_mode and data.get("ok") is True
+    and blocked and len(informational_indices) == len(blocked)
+):
+    try:
+        verified = verify_live_relates(blocked, dep_candidates, candidates_by_wp)
+        if verified and any(
+            warning.get("code") == "openproject_relation_type_unsupported"
+            for warning in warnings + (result.get("warnings") or [])
+        ):
+            # The live importer emits this only for rows in the project slice.
+            raise ValueError("The import omitted an unsupported OpenProject relation")
+    except (RuntimeError, ValueError, TypeError, AttributeError) as exc:
+        diagnostic, _ = helper_envelope.error_from_exception(exc, "live_relation_verification_failed")
+        blocked.append({"reason": "live_relation_verification_failed", **diagnostic})
+        verified = False
+    if verified:
+        for action in blocked:
+            warnings.append({
+                **action,
+                **helper_envelope.diagnostic(
+                    "extra_informational_relates",
+                    "An extra informational OpenProject relation is present between verified tasks.",
+                    "warning", "openproject_relation", action["relation_id"],
+                ),
+            })
+        blocked.clear()
+        informational_indices.clear()
+    else:
+        informational_indices = {
+            index for index in informational_indices
+            if "relation_verification" not in blocked[index]
+        }
 
 working_by_day = None
 if planned:

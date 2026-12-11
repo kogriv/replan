@@ -813,12 +813,20 @@ class ReschedulingReportTest(unittest.TestCase):
             for item in out["applied_so_far"]
         ))
 
-    def date_push(self, tmp, tasks, live, handler, dependencies=None, dependency_bindings=None, dep_candidates=None, fixture=False):
+    def date_push(
+        self, tmp, tasks, live, handler, dependencies=None, dependency_bindings=None,
+        dep_candidates=None, fixture=False, *, apply=True, task_bindings=None,
+        import_warnings=(), host_header="", forwarded_proto="",
+    ):
         dependencies = dependencies or []
         bindings = self.write_project(tmp, tasks, dependencies, dependency_bindings)
+        if task_bindings is not None:
+            document = openproject_bindings.load(bindings)
+            openproject_bindings.root(document)["tasks"] = task_bindings
+            openproject_bindings.write(bindings, document)
         import_path = os.path.join(tmp, "import.json")
         with open(import_path, "w") as fh:
-            json.dump({"ok": True, "result": {
+            json.dump({"ok": True, "warnings": list(import_warnings), "result": {
                 "task_candidates": live,
                 "dependency_candidates": dep_candidates or [],
             }}, fh)
@@ -831,8 +839,10 @@ class ReschedulingReportTest(unittest.TestCase):
                 "REPLAN_OPENPROJECT_BINDINGS_PATH": bindings,
                 "REPLAN_OPENPROJECT_BASE_URL": base,
                 "REPLAN_OPENPROJECT_PROJECT_ID": "test-project",
+                "REPLAN_OPENPROJECT_HOST_HEADER": host_header,
+                "REPLAN_OPENPROJECT_FORWARDED_PROTO": forwarded_proto,
                 "REPLAN_OPENPROJECT_IMPORT_JSON": import_path if fixture else "",
-                "REPLAN_APPLY": "1",
+                "REPLAN_APPLY": "1" if apply else "",
             },
         )
 
@@ -977,85 +987,256 @@ class ReschedulingReportTest(unittest.TestCase):
         self.assertEqual(out["counts"]["applied_actions"], 0)
         self.assertEqual(out["apply_blocked_reason"], "blocked_actions_present")
 
-    def test_date_push_blocker_groups_preserve_the_apply_gate(self):
-        requests = []
+    def test_date_push_informational_relates_policy(self):
+        patches = []
+        reads_after_patch = []
+        tasks = [
+            {"id": "task.a", "title": "A", "planned_start": "2026-10-21", "planned_finish": "2026-10-22"},
+            {"id": "task.b", "title": "B"},
+            {"id": "task.c", "title": "C"},
+        ]
+        live = [
+            {"source_id": "1", "title": "A", "start_date": "2026-10-20", "due_date": "2026-10-20",
+             "matched_task_id": "task.a", "match_reason": "title"},
+            {"source_id": "2", "title": "B", "matched_task_id": "task.b", "match_reason": "title"},
+            {"source_id": "3", "title": "C", "matched_task_id": "task.c", "match_reason": "title"},
+        ]
+        tasks[1]["source_refs"] = [{
+            "source": "openproject", "object_type": "work_package", "object_id": "2002",
+        }]
+        relates = {
+            "source_id": "91", "dependency_type": "relates", "relation_type": "relates",
+            "predecessor_task_id": "task.b", "successor_task_id": "task.a",
+            "predecessor_source_id": "2", "successor_source_id": "1",
+            "from_work_package_id": "2", "to_work_package_id": "1",
+        }
+        another = {
+            **relates, "source_id": "92", "predecessor_task_id": "task.c",
+            "predecessor_source_id": "3", "from_work_package_id": "3",
+        }
+
+        def raw(relation_id, from_id, to_id, relation_type="relates"):
+            return {"id": relation_id, "type": relation_type, "_links": {
+                "from": {"href": f"/api/v3/work_packages/{from_id}"},
+                "to": {"href": f"/api/v3/work_packages/{to_id}"},
+            }}
+
+        raw_rows = [raw(91, 2, 1), raw(92, 3, 1), raw(93, 4, 5, "includes")]
+        raw_rows[1]["_links"]["from"]["href"] = "https://op.example.test/api/v3/work_packages/3"
+        invalid_json = False
+        initial = {"id": 1, "lockVersion": 2, "startDate": "2026-10-20", "dueDate": "2026-10-20"}
+        work_package = initial.copy()
 
         class OpenProject(http.server.BaseHTTPRequestHandler):
-            def do_GET(self):
-                requests.append(("GET", self.path))
-                if self.path != "/api/v3/days/week":
-                    self.send_error(404)
-                    return
+            def reply(self, body):
                 self.send_response(200)
                 self.end_headers()
-                self.wfile.write(json.dumps(working_week()).encode())
+                self.wfile.write(json.dumps(body).encode())
+
+            def do_GET(self):
+                if self.path == "/api/v3/days/week":
+                    self.reply(working_week())
+                elif self.path.startswith("/api/v3/relations?"):
+                    if invalid_json:
+                        self.send_response(200)
+                        self.end_headers()
+                        self.wfile.write(b"{")
+                    else:
+                        self.reply({"total": len(raw_rows), "_embedded": {"elements": raw_rows}})
+                elif self.path == "/api/v3/work_packages/1":
+                    if patches:
+                        reads_after_patch.append(work_package.copy())
+                    self.reply(work_package)
+                else:
+                    self.send_error(404)
 
             def do_PATCH(self):
-                requests.append(("PATCH", self.path))
-                self.send_error(500)
+                payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                patches.append((self.path, payload))
+                work_package.update(payload, lockVersion=3)
+                self.reply(work_package)
 
             def log_message(self, *_args):
                 pass
 
-        tasks = [
-            {"id": "task.a", "title": "A", "planned_start": "2026-10-21", "planned_finish": "2026-10-22"},
-            {"id": "task.b", "title": "B"},
-        ]
-        live = [
-            {"source_id": "1", "title": "A", "start_date": "2026-10-20", "due_date": "2026-10-20"},
-            {"source_id": "2", "title": "B"},
-        ]
-        relates = {
-            "source_id": "91", "dependency_type": "relates", "relation_type": "relates",
-            "predecessor_task_id": "task.a", "successor_task_id": "task.b",
-        }
-        cases = (
-            ("relates only", live, [], [relates], {
-                "informational_relates": [0], "dependency": [],
-                "work_package_identity": [], "other": [],
-            }, ["extra_live_dependency"]),
-            ("mixed", [live[0], {**live[1], "title": "Renamed"}], [{
-                "id": "dep.ba", "type": "finish_to_start",
-                "predecessor_ref": {"id": "task.b"}, "successor_ref": {"id": "task.a"},
-            }], [
-                relates,
-                {**relates, "source_id": "92", "dependency_type": "blocks", "relation_type": "blocks"},
-                {**relates, "source_id": "93", "dependency_type": "finish_to_start", "relation_type": "follows"},
-                {**relates, "source_id": "94", "dependency_type": "unknown"},
-                {**relates, "source_id": "95", "successor_task_id": ""},
-                {**relates, "source_id": "96", "successor_task_id": ["task.b"]},
-                {**relates, "source_id": "", "predecessor_task_id": "task.c"},
-                {**relates, "source_id": "97", "predecessor_task_id": "task.d", "relation_type": "blocks"},
-            ], {
-                "informational_relates": [2], "dependency": [1, 3, 4],
-                "work_package_identity": [0], "other": [5, 6, 7, 8, 9],
-            }, ["title_drift", "missing_dependency_binding"] + ["extra_live_dependency"] * 8),
-        )
-        for name, candidates, dependencies, relations, groups, reasons in cases:
-            with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
-                requests.clear()
+        for apply in (False, True):
+            with self.subTest(apply=apply), tempfile.TemporaryDirectory() as tmp:
                 code, out = self.date_push(
-                    tmp, tasks, candidates, OpenProject,
-                    dependencies=dependencies, dep_candidates=relations,
+                    tmp, tasks, live, OpenProject, dep_candidates=[relates, another], apply=apply,
+                    host_header="op.example.test", forwarded_proto="https",
+                )
+                self.assertEqual(code, 0, out)
+                self.assertEqual(out["blocked_actions"], [])
+                self.assertEqual(out["date_push_status"], "applied" if apply else "planned")
+                warnings = [item for item in out["warnings"] if item["code"] == "extra_informational_relates"]
+                self.assertEqual([
+                    (item["relation_id"], item["predecessor_task_id"], item["successor_task_id"],
+                     item["from_work_package_id"], item["to_work_package_id"])
+                    for item in warnings
+                ], [("91", "task.b", "task.a", "2", "1"), ("92", "task.c", "task.a", "3", "1")])
+                self.assertEqual(len(patches), int(apply))
+
+        self.assertEqual(patches, [("/api/v3/work_packages/1", {
+            "startDate": "2026-10-21", "dueDate": "2026-10-22",
+            "scheduleManually": True, "lockVersion": 2,
+        })])
+        self.assertEqual([(wp["startDate"], wp["dueDate"]) for wp in reads_after_patch],
+                         [("2026-10-21", "2026-10-22")])
+
+        patches.clear()
+        work_package.update(initial)
+        raw_rows[:] = [raw(91, 2, 1)]
+        task_bindings = [
+            {"replan_task_id": task["id"], "source_ref": {
+                "source": "openproject", "object_type": "work_package", "object_id": str(index),
+            }}
+            for index, task in enumerate(tasks, 1)
+        ]
+        cases = (
+            ("mixed", live, [relates, {**another, "dependency_type": "blocks", "relation_type": "blocks"}], {}),
+            ("title drift", [*live[:2], {**live[2], "title": "Renamed"}], [relates], {}),
+            ("missing dependency binding", live, [relates], {"dependencies": [{
+                "id": "dep.ac", "type": "finish_to_start",
+                "predecessor_ref": {"id": "task.a"}, "successor_ref": {"id": "task.c"},
+            }]}),
+            ("duplicate live work package", [*live, live[1]], [relates], {}),
+            ("duplicate task binding", live, [relates], {"task_bindings": [*task_bindings, task_bindings[1]]}),
+            ("unbound endpoint", live, [relates], {"task_bindings": [task_bindings[0], task_bindings[2]]}),
+            ("binding endpoint mismatch", live, [relates], {"task_bindings": [
+                task_bindings[0], {**task_bindings[1], "replan_task_id": "task.c"},
+                {**task_bindings[2], "replan_task_id": "task.b"},
+            ]}),
+            ("duplicate relation ID", live, [relates, {**another, "source_id": "91"}], {}),
+            ("reverse tuple collision", live, [relates, {
+                **relates, "source_id": "92", "predecessor_task_id": "task.a", "successor_task_id": "task.b",
+                "predecessor_source_id": "1", "successor_source_id": "2",
+                "from_work_package_id": "1", "to_work_package_id": "2",
+            }], {}),
+            ("missing raw type", live, [{key: value for key, value in relates.items() if key != "relation_type"}], {}),
+            ("conflicting raw type", live, [{**relates, "relation_type": "blocks"}], {}),
+            ("malformed endpoint", live, [{**relates, "from_work_package_id": ["2"]}], {}),
+            ("conflicting source endpoint", live, [{**relates, "predecessor_source_id": "3"}], {}),
+            ("unknown task", live, [{**relates, "predecessor_task_id": "task.unknown"}], {}),
+            ("swapped task endpoints", live, [{**relates, "predecessor_task_id": "task.c"}], {}),
+            ("matched task conflict", [live[0], {**live[1], "matched_task_id": "task.c"}, live[2]], [relates], {}),
+            ("relation already bound", live, [relates], {"dependency_bindings": [{
+                "replan_dependency_id": "dep.other",
+                "source_ref": {"source": "openproject", "object_type": "relation", "object_id": "91"},
+            }]}),
+        )
+        for name, candidates, relations, options in cases:
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
+                code, out = self.date_push(tmp, tasks, candidates, OpenProject, dep_candidates=relations, **options)
+                self.assertEqual(code, 11, out)
+                self.assertEqual(out["apply_blocked_reason"], "blocked_actions_present")
+                self.assertEqual(out["counts"]["applied_actions"], 0)
+                self.assertNotIn("extra_informational_relates", out["warning_codes"])
+                self.assertEqual(patches, [])
+                if name == "duplicate task binding":
+                    self.assertIn({"kind": "duplicate_task_binding", "task_id": "task.b"}, out["blocked_actions"])
+                if name == "mixed":
+                    groups = out["blocked_action_groups"]
+                    self.assertEqual(groups["informational_relates"]["indices"], [0])
+                    self.assertEqual(groups["dependency"]["indices"], [1])
+                    self.assertEqual(out["blocked_actions"][0]["relation_id"], "91")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            code, out = self.date_push(tmp, tasks, live, OpenProject, dep_candidates=[relates], fixture=True)
+            self.assertEqual(code, 11, out)
+            self.assertEqual(out["apply_blocked_reason"], "apply_not_allowed_with_import_json_fixture")
+            self.assertEqual(patches, [])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            work_package["startDate"] = "2026-10-19"
+            code, out = self.date_push(tmp, tasks, live, OpenProject, dep_candidates=[relates])
+            self.assertEqual(code, 11, out)
+            self.assertEqual(out["apply_blocked_reason"], "stale_live_dates")
+            self.assertIn("extra_informational_relates", out["warning_codes"])
+            self.assertEqual(patches, [])
+            work_package.update(initial)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            completed = [{**live[0], "mapped_status": "accepted"}, *live[1:]]
+            code, out = self.date_push(tmp, tasks, completed, OpenProject, dep_candidates=[relates])
+            self.assertEqual(code, 11, out)
+            self.assertEqual(out["apply_blocked_reason"], "review_actions_present")
+            self.assertIn("extra_informational_relates", out["warning_codes"])
+            self.assertEqual(patches, [])
+
+        for rows in ([raw(91, 2, 1), raw(93, 1, 2)], [raw(91, 2, 1), raw(91, 3, 1)],
+                     [raw(91, 2, 1, "blocks")], [raw(91, "bad", 1)]):
+            with self.subTest(raw_rows=rows), tempfile.TemporaryDirectory() as tmp:
+                raw_rows[:] = rows
+                code, out = self.date_push(tmp, tasks, live, OpenProject, dep_candidates=[relates])
+                self.assertEqual(code, 11, out)
+                self.assertEqual(out["blocked_actions"][0]["relation_verification"],
+                                 "missing_conflicting_or_duplicate_live_relation")
+                self.assertEqual(patches, [])
+
+        for label, relation_type, import_warnings in (
+            ("unsupported skipped on import", "includes", [{
+                "code": "openproject_relation_type_unsupported",
+                "target": {"kind": "openproject_relation", "id": "93"},
+            }]),
+            ("unsupported disappeared after import", None, [{
+                "code": "openproject_relation_type_unsupported",
+                "target": {"kind": "openproject_relation", "id": "93"},
+            }]),
+            ("new dependency on reread", "blocks", []),
+            ("new unsupported relation on reread", "includes", []),
+        ):
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as tmp:
+                raw_rows[:] = [raw(91, 2, 1)]
+                if relation_type is not None:
+                    raw_rows.append(raw(93, 3, 1, relation_type))
+                code, out = self.date_push(
+                    tmp, tasks, live, OpenProject, dep_candidates=[relates], import_warnings=import_warnings,
                 )
                 self.assertEqual(code, 11, out)
-                self.assertFalse(out["ok"])
-                self.assertEqual(out["date_push_status"], "blocked")
-                self.assertEqual(out["apply_blocked_reason"], "blocked_actions_present")
-                self.assertEqual(out["counts"]["planned_actions"], 1)
-                self.assertEqual(out["counts"]["applied_actions"], 0)
-                self.assertEqual(out["counts"]["blocked_actions"], len(reasons))
-                self.assertEqual([item["reason"] for item in out["blocked_actions"]], reasons)
-                self.assertEqual(out["blocked_action_groups"], {
-                    category: {"count": len(indices), "indices": indices}
-                    for category, indices in groups.items()
-                })
-                self.assertEqual(out["blocked_actions"][groups["informational_relates"][0]], {
-                    "relation_id": "91", "dependency_type": "relates",
-                    "predecessor_task_id": "task.a", "successor_task_id": "task.b",
-                    "reason": "extra_live_dependency",
-                })
-                self.assertEqual(requests, [("GET", "/api/v3/days/week")])
+                self.assertNotIn("extra_informational_relates", out["warning_codes"])
+                self.assertEqual(patches, [])
+
+        for href in (
+            "/prefix/api/v3/work_packages/2", "/api/v3/work_packages/2?",
+            "https://wrong.example/api/v3/work_packages/2",
+            "https://user@op.example.test/api/v3/work_packages/2",
+            "http://[malformed/api/v3/work_packages/2",
+        ):
+            with self.subTest(href=href), tempfile.TemporaryDirectory() as tmp:
+                raw_rows[:] = [raw(91, 2, 1)]
+                raw_rows[0]["_links"]["from"]["href"] = href
+                code, out = self.date_push(
+                    tmp, tasks, live, OpenProject, dep_candidates=[relates],
+                    host_header="op.example.test", forwarded_proto="https",
+                )
+                self.assertEqual(code, 11, out)
+                self.assertEqual(patches, [])
+
+        cancelled = {
+            "id": "dep.ca", "type": "blocks", "status": "cancelled",
+            "predecessor_ref": {"id": "task.c"}, "successor_ref": {"id": "task.a"},
+        }
+        imported_block = {**another, "dependency_type": "blocks", "relation_type": "blocks"}
+        for live_blocks, expected in (
+            ([raw(92, 3, 1, "blocks")], 0),
+            ([raw(92, 1, 3, "blocked")], 11),
+            ([], 11),
+        ):
+            with self.subTest(live_blocks=live_blocks), tempfile.TemporaryDirectory() as tmp:
+                raw_rows[:] = [raw(91, 2, 1), *live_blocks]
+                code, out = self.date_push(
+                    tmp, tasks, live, OpenProject, dependencies=[cancelled],
+                    dep_candidates=[relates, imported_block], apply=bool(expected),
+                )
+                self.assertEqual(code, expected, out)
+                self.assertIn("cancelled_dependency_still_live", out["warning_codes"])
+                self.assertEqual(patches, [])
+
+        invalid_json = True
+        with tempfile.TemporaryDirectory() as tmp:
+            code, out = self.date_push(tmp, tasks, live, OpenProject, dep_candidates=[relates])
+            self.assertEqual(code, 11, out)
+            self.assertEqual(patches, [])
 
     def test_date_push_reports_sunday_stored_as_monday(self):
         state = {"patched": False, "payload": {}}

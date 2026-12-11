@@ -708,6 +708,15 @@ binding when OpenProject returns 404. These warnings are soft drift/review
 items: they do not fail the drift done rule or block a date push. Relation
 deletion remains an explicit toolkit operation.
 
+For date push, extra informational `relates` links may be the sole blocking
+drift. The date helper checks the raw live relation IDs, types and endpoints
+against the import and requires unique canonical tasks, live work-package
+candidates and private bindings at both endpoints. Successful verification
+produces one `extra_informational_relates` warning per link in preview and
+apply. Any coexisting blocker keeps the push blocked. Use the same reviewed
+explicit apply and strict post-apply check. The strict check can still report
+these links.
+
 The intended guarded sequence is:
 
 ```text

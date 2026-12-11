@@ -287,6 +287,13 @@ zero, reports `no_op: true` and `applied_actions: 0`, and does not suggest
 applying again. Review or blocked actions still refuse apply even when there
 are no planned actions.
 
+If extra informational `relates` links are the only blocking drift, the
+date push verifies their live relations and bound task endpoints. Review
+the `extra_informational_relates` warnings in the preview, then use the normal
+explicit apply. Each warning includes the relation, task and work-package
+IDs. Mixed drift still blocks the push, and the strict drift check can
+continue to report the extra links after apply.
+
 Once pushed, OpenProject shows the dates to people. Bound work packages stay
 manually scheduled so OpenProject does not recalculate RePlan-owned dates.
 If someone moves a Gantt bar, neither side wins automatically.
