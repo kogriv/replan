@@ -44,7 +44,7 @@ refused. `REPLAN_RELEASE_VERSION` is available for an explicit local preview.
 
 ## Build the archives locally
 
-For new releases, put Go 1.26.12 on `PATH`. The committed
+For new releases, put Go 1.27.5 on `PATH`. The committed
 `.release-go-version` file pins the CLI archives and every distributable
 agent kit. Both builders require that exact local patch release and disable
 automatic Go toolchain switching. Ordinary source builds and `go install`

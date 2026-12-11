@@ -9,8 +9,12 @@ import (
 func TestCIWorkflowRunsTheHardeningChecks(t *testing.T) {
 	root := filepath.Join("..", "..")
 	ci := readFileString(t, filepath.Join(root, ".github", "workflows", "ci.yml"))
+	pin := strings.TrimSpace(readFileString(t, filepath.Join(root, ".release-go-version")))
+	const ciJobs = 4
+	if strings.Count(ci, "go-version:") != ciJobs || strings.Count(ci, `go-version: "`+pin+`"`) != ciJobs {
+		t.Errorf("ci.yml must pin Go %s in all %d jobs", pin, ciJobs)
+	}
 	for _, phrase := range []string{
-		`go-version: "1.26.12"`,
 		"go test -race ./...",
 		"GOOS: windows",
 		"go test -c -o",
@@ -29,6 +33,7 @@ func TestCIWorkflowRunsTheHardeningChecks(t *testing.T) {
 	release := readFileString(t, filepath.Join(root, ".github", "workflows", "release.yml"))
 	remaining := release
 	for _, phrase := range []string{
+		`REPLAN_RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}`,
 		`REPLAN_RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}`,
 		`ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}`,
 		"fetch-depth: 0",

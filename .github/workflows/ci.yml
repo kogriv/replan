@@ -1,6 +1,6 @@
 name: CI
 
-# All four jobs pin the CI toolchain. govulncheck scans the Go version
+# All four jobs use the exact patch in .release-go-version. govulncheck scans the Go version
 # installed by the Go job. The independent release workflow pins its own
 # toolchain for archive reproduction. See docs/dev/getting-started.md.
 
@@ -24,7 +24,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.26.12"
+          go-version: "1.27.5"
 
       # -race is the test run. A second plain pass would bill the suite twice.
       - name: Test
@@ -62,7 +62,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.26.12"
+          go-version: "1.27.5"
 
       # The full local run is clean (docs/dev/lint-baseline-2026-09-24.md).
       # This step fails only findings new since the previous commit on a push,
@@ -88,7 +88,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.26.12"
+          go-version: "1.27.5"
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -117,7 +117,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.26.12"
+          go-version: "1.27.5"
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1

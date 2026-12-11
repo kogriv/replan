@@ -54,7 +54,7 @@ The lint baseline is clean, so the full local run must report zero issues.
 The CI lint job reports only findings newer than the previous commit or the
 pull-request merge base.
 
-CI (`.github/workflows/ci.yml`) uses Go 1.26.12. The Go job runs
+CI (`.github/workflows/ci.yml`) uses Go 1.27.5. The Go job runs
 `go test -race ./...`, compiles and vets for Windows, and runs `govulncheck`.
 The TaskJuggler job runs the tests whose names end in `WhenTJ3Available`
 after installing tj3.
@@ -62,7 +62,7 @@ after installing tj3.
 ### Release toolchain
 
 CLI release archives and distributable agent kits require the exact Go
-patch in `.release-go-version` (currently 1.26.12). The MVP smoke builds a
+patch in `.release-go-version` (currently 1.27.5). The MVP smoke builds a
 kit, so it also requires that version. Ordinary development builds and
 `go test ./...` still use the module's Go 1.24 minimum. Historical CLI
 reproduction uses the original Go patch as described in
