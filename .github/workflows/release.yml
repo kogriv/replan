@@ -37,25 +37,43 @@ jobs:
       # Stay on the Go release installed above. A newer go.mod must not
       # change the archive bytes by downloading another toolchain.
       GOTOOLCHAIN: local
+      REPLAN_RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
     steps:
       - name: Checkout the tag
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
           fetch-depth: 0
 
-      # The archives are byte-identical only with the Go release that built
-      # the published ones; keep this in step with docs/dev/release-process.md.
+      - name: Resolve the selected tag's Go pin
+        id: toolchain
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          resolver="$RUNNER_TEMP/release-go"
+          mkdir "$resolver"
+          for file in release_go.py legacy-release-go.tsv; do
+            git show "$WORKFLOW_SHA:scripts/lib/$file" > "$resolver/$file"
+          done
+          version="$(python3 "$resolver/release_go.py" tag "$REPLAN_RELEASE_VERSION")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.24.1"
+          go-version: ${{ steps.toolchain.outputs.version }}
           cache: false
+
+      - name: Verify the installed Go pin
+        env:
+          EXPECTED_GO: ${{ steps.toolchain.outputs.version }}
+        run: python3 "$RUNNER_TEMP/release-go/release_go.py" check "$EXPECTED_GO"
 
       - name: Test
         run: go test ./...
 
       - name: Build the archives
+        shell: bash
         run: REPLAN_RELEASE_DIR="$RUNNER_TEMP/release" scripts/build-release.sh | tee "$RUNNER_TEMP/build.json"
 
       - name: Compare with the published release
@@ -63,8 +81,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="$(git describe --tags --exact-match HEAD)"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          tag="$REPLAN_RELEASE_VERSION"
+          # A failed API query must stop the job before attestation.
+          releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases")"
+          published="$(jq --arg tag "$tag" -s 'any(.[][]; .tag_name == $tag)' <<< "$releases")"
+          if [ "$published" = true ]; then
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP/published"
             diff "$RUNNER_TEMP/published/SHA256SUMS" "$RUNNER_TEMP/release/SHA256SUMS"
             echo "the archives match the published release $tag byte for byte"

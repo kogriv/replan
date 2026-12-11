@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 336,
-  "count": 336,
+  "total": 337,
+  "count": 337,
   "_embedded": {
     "elements": [
       {
@@ -9733,11 +9733,40 @@
         },
         "estimatedTime": "PT0H",
         "spentTime": "PT0H",
+        "startDate": "2026-12-11",
+        "dueDate": "2026-12-11",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2436"
+          },
+          "status": {
+            "title": "In progress"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2437,
+        "subject": "Use patched Go for future release artifacts and preserve historical rebuilds",
+        "description": {
+          "raw": "Pin a patched Go toolchain for future CLI and agent-kit release builds; preserve exact historical toolchains and compare existing archive checksums. Verify a local candidate and scan release artifacts. Do not push tags or publish release assets."
+        },
+        "status": {
+          "name": "In progress"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
         "startDate": "",
         "dueDate": "",
         "_links": {
           "self": {
-            "href": "/api/v3/work_packages/2436"
+            "href": "/api/v3/work_packages/2437"
           },
           "status": {
             "title": "In progress"

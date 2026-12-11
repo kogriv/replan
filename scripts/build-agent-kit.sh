@@ -109,6 +109,10 @@ replan_workload.py
 review_resource_pool.py
 "
 
+# Every distributable kit uses the production pin.
+export GOTOOLCHAIN=local
+(cd "$ROOT_DIR" && replan_python scripts/lib/release_go.py kit)
+
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/replan-agent-kit.XXXXXX")"
 trap 'rm -rf "$WORK_DIR"' EXIT INT TERM
 KIT="$WORK_DIR/$NAME"

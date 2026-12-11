@@ -59,21 +59,14 @@ CI (`.github/workflows/ci.yml`) uses Go 1.26.12. The Go job runs
 The TaskJuggler job runs the tests whose names end in `WhenTJ3Available`
 after installing tj3.
 
-### Release toolchain decision
+### Release toolchain
 
-The independent release workflow tests and builds archives with Go 1.24.1
-and `GOTOOLCHAIN=local`. The recorded v0.6.0 source commit (`249c5bb`) has
-the same pin, and the [publication evidence](../../examples/replan-self/evidence/evidence.2026-W50.yaml)
-records verification of the published CLI archive and checksum manifest
-attestations.
-
-Before changing the release builder, decide how future releases will use a
-patched Go toolchain and how historical builds will select their original
-toolchain to reproduce published checksums. The CI `govulncheck` run covers
-the CI toolchain. Release toolchain security needs its own assessment.
-
-The published v0.6.0 Linux/amd64 archive matched its SHA256SUMS entry;
-`go version -m` on the extracted CLI confirmed `go1.24.1`.
+CLI release archives and distributable agent kits require the exact Go
+patch in `.release-go-version` (currently 1.26.12). The MVP smoke builds a
+kit, so it also requires that version. Ordinary development builds and
+`go test ./...` still use the module's Go 1.24 minimum. Historical CLI
+reproduction uses the original Go patch as described in
+[the release runbook](release-process.md).
 
 Validate the example project:
 

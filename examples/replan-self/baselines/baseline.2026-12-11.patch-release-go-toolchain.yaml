@@ -1,0 +1,28 @@
+baseline:
+  id: baseline.2026-12-11.patch-release-go-toolchain
+  name: Release Go upgrade
+  scope: tasks
+  created_at: "2026-12-11T16:38:23+07:00"
+  approved_at: "2026-12-11T16:38:23+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.patch-release-go-toolchain
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.patch-release-go-toolchain.codex
+      task: task.self.patch-release-go-toolchain
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 1
+    - kind: resource_demand
+      id: resource_demand.patch-release-go-toolchain.local-dev
+      task: task.self.patch-release-go-toolchain
+      resource: resource.environment.local-dev
+      unit: concurrent_slots
+      planned_amount: 1
+  seal:
+    algorithm: sha256
+    digest: 6c0f46218d4120232f5e84c06cac97e66e153bd7ecaf1ea8148d8bd79e7d7770

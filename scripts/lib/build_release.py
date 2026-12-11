@@ -15,6 +15,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 import helper_envelope
+import release_go
 
 
 COMMAND = "build-release"
@@ -47,7 +48,7 @@ def release_version():
         if exact.returncode != 0 or not exact.stdout.strip():
             fail("release_tag_missing", "HEAD has no exact tag; set REPLAN_RELEASE_VERSION or tag the release commit")
         version = exact.stdout.strip()
-    if not re.fullmatch(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?", version):
+    if not re.fullmatch(release_go.TAG, version):
         fail("release_version_invalid", f"release version {version!r} is not a v-prefixed semantic version")
     return version
 
@@ -71,10 +72,6 @@ def validate_clean():
     status = git("status", "--porcelain", "--untracked-files=normal").stdout.splitlines()
     if status and os.environ.get("REPLAN_RELEASE_ALLOW_DIRTY", "") != "1":
         fail("release_tree_dirty", "the worktree has tracked changes or untracked non-ignored files; set REPLAN_RELEASE_ALLOW_DIRTY=1 to build HEAD anyway", dirty_paths=[line[3:] for line in status])
-
-
-def commit_epoch():
-    return int(git("show", "-s", "--format=%ct", "HEAD").stdout.strip())
 
 
 def archive_members(binary, binary_name, top, source_root):
@@ -117,14 +114,21 @@ def checksum(path):
 
 version = release_version()
 validate_clean()
+commit = git("rev-parse", "HEAD").stdout.strip()
+try:
+    pin = release_go.source_pin(commit, cwd=root_dir)
+    if pin is None:
+        pin = release_go.tag_pin(version, cwd=root_dir)
+    go_env = release_go.checked_go(pin)
+except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    fail("release_toolchain_invalid", str(error))
 output_dir = validate_output()
 targets = os.environ.get("REPLAN_RELEASE_TARGETS", DEFAULT_TARGETS).split()
 if not targets:
     fail("release_targets_empty", "REPLAN_RELEASE_TARGETS must contain at least one os/arch target")
 
-commit = git("rev-parse", "HEAD").stdout.strip()
-build_date = git("show", "-s", "--format=%cI", "HEAD").stdout.strip()
-mtime = commit_epoch()
+build_date = git("show", "-s", "--format=%cI", commit).stdout.strip()
+mtime = int(git("show", "-s", "--format=%ct", commit).stdout.strip())
 archives = []
 host_target = f"{platform.system().lower()}/{platform.machine().lower()}"
 if host_target.endswith("/x86_64"):
@@ -136,7 +140,7 @@ with tempfile.TemporaryDirectory(prefix="replan-release.", dir=os.environ.get("T
     build_dir = Path(temporary)
     source_dir = build_dir / "source"
     source_dir.mkdir()
-    head_archive = git("archive", "--format=tar", "HEAD", text=False).stdout
+    head_archive = git("archive", "--format=tar", commit, text=False).stdout
     with tarfile.open(fileobj=io.BytesIO(head_archive), mode="r:") as source_archive:
         source_archive.extractall(source_dir)
     for target in targets:
@@ -149,7 +153,7 @@ with tempfile.TemporaryDirectory(prefix="replan-release.", dir=os.environ.get("T
             f"-X github.com/kogriv/replan/internal/buildinfo.Commit={commit}",
             f"-X github.com/kogriv/replan/internal/buildinfo.BuildDate={build_date}",
         ))
-        env = os.environ.copy()
+        env = go_env.copy()
         env.update({"CGO_ENABLED": "0", "GOOS": goos, "GOARCH": goarch})
         # The extracted source has no VCS data; a stray .git above TMPDIR must
         # not make go build try to stamp it. The commit comes from ldflags.

@@ -9826,3 +9826,21 @@ tasks:
         object_type: work_package
         object_id: "2436"
         url: https://op.example.internal/work_packages/2436
+  - id: task.self.patch-release-go-toolchain
+    title: Use patched Go for future release artifacts and preserve historical rebuilds
+    description: Pin a patched Go toolchain for future CLI and agent-kit release builds; preserve exact historical toolchains and compare existing archive checksums. Verify a local candidate and scan release artifacts. Do not push tags or publish release assets.
+    type: implementation
+    tracking_status: in_progress
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.patch-release-go-toolchain.codex
+      - kind: resource_demand
+        id: resource_demand.patch-release-go-toolchain.local-dev
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2437"
+        url: https://op.example.internal/work_packages/2437
