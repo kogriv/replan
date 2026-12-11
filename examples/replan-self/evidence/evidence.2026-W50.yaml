@@ -105,3 +105,13 @@ evidence:
     targets:
       - kind: task
         id: task.self.classify-openproject-date-writeback-blockers
+  - id: evidence.self.prove-openproject-relates-date-independence-ready
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T10:16:29+07:00"
+    summary: 'Observed on disposable OpenProject 17.6.0 with seven synthetic packages: moving each source one week did not shift either a manual or independently scheduled automatic relates target; the automatic follows target moved exactly one week. All link identities persisted. Scope and reproducible test in docs/dev/openproject-helpers.md. Three delegated executor transcripts measured 462 seconds (0.13 agent hours), excluding coordination. No live date or write-back policy changes.'
+    targets:
+      - kind: task
+        id: task.self.prove-openproject-relates-date-independence

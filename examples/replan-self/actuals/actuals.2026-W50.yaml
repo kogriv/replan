@@ -65,3 +65,25 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.classify-openproject-date-writeback-blockers-ready
+  - id: actual.self-prove-openproject-relates-date-independence.ai-codex-local.20261211T1016290700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.prove-openproject-relates-date-independence
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.prove-openproject-relates-date-independence.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.13
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-11T10:16:29+07:00"
+    status_date: "2026-12-11"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.prove-openproject-relates-date-independence-ready

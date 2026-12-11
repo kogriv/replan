@@ -257,6 +257,34 @@ The groups are diagnostic. Every entry in `blocked_actions` still prevents
 apply, including an informational `relates` link on its own. Classification
 does not authorize applying a pending date write.
 
+**Runtime evidence for a future policy decision.** On a disposable
+OpenProject 17.6.0 with a fresh database and the default working week, we
+moved a manually scheduled source from January 7-8 to January 14-15, 2030.
+Each case used a separate pair, the date writer's PATCH payload builder, the
+current lock version, and fresh API reads after the write:
+
+| Target and link to the moving source | Before | After |
+| --- | --- | --- |
+| Manual target, only `relates` | Jan 9-10 | Jan 9-10 |
+| Automatic target, `relates`, scheduled from a separate fixed predecessor | Jan 9-10 | Jan 9-10 |
+| Automatic target, `follows` the moving source (positive control) | Jan 9-10 | Jan 16-17 |
+
+The source moved in all three cases. Link identities, types and endpoints
+persisted; the fixed predecessor did not move. The separate predecessor
+matters: OpenProject rejects automatic scheduling on a task without a
+predecessor or children. To reproduce, cache the three images listed in
+[`check-openproject-relates-throwaway-runtime.sh`](../../scripts/tests/runtime/check-openproject-relates-throwaway-runtime.sh)
+on a local Docker host and run the script. It prints the observed dates as
+JSON and discards the synthetic database. No live credentials are needed.
+
+This is evidence about scheduling, not permission to change a plan. It does
+not cover other versions, calendar exceptions, hierarchies, concurrent edits
+or arbitrary dependency graphs. A separate policy decision could let a
+verified extra `relates` link remain a visible warning instead of blocking
+a date push. It must not waive identity or binding errors, unknown links,
+real dependency drift or any other coexisting blocker; the default apply
+gate is unchanged.
+
 The writers read the instance's recurring working week once per helper run
 from `GET /api/v3/days/week`, using the shared OpenProject timeout and retry
 settings. If either sent date falls on a weekday the instance marks

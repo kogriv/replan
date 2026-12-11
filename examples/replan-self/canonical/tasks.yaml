@@ -9762,7 +9762,7 @@ tasks:
     title: Verify informational relations on a disposable OpenProject instance
     description: On an isolated supported OpenProject version with synthetic work packages, verify that date writes using the same API fields as RePlan do not move a package solely through a relates link. Compare with an automatic predecessor/successor positive control. Record the version and limits, including scheduling modes and mixed or unrecognized links. Propose a separate policy decision; keep the existing date-write gate and live projects untouched.
     type: validation
-    tracking_status: not_started
+    tracking_status: review_ready
     planned_start: "2026-12-11"
     planned_finish: "2026-12-11"
     assignee_hint:

@@ -20641,7 +20641,7 @@ resource_demands:
     role: codex
     unit: agent_hours
     planned_amount: 1
-    remaining_amount: 1
+    remaining_amount: 0
     criticality: required
     status: active
   - id: resource_demand.prove-openproject-relates-date-independence.local-dev
@@ -20655,6 +20655,6 @@ resource_demands:
     role: local-dev
     unit: concurrent_slots
     planned_amount: 1
-    remaining_amount: 1
+    remaining_amount: 0
     criticality: required
     status: active
