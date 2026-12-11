@@ -108,6 +108,16 @@ Go 1.24.1 even in a clone where the tag is absent. Fetch that exact tag
 before attempting a rebuild. A missing tag, a mismatched checkout or an
 unmapped tag without a pin fails before building.
 
+The historical check on 2026-12-11 matched all six CLI archives for every
+published tag from v0.1.0 through v0.6.0 (102 archive checksums). The v0.6.0
+agent kits are separate artifacts: all three embedded binaries matched.
+The historical Windows kit ZIP matched after restoring the empty
+`examples/small-team/.replan/write.lock` included in the original package,
+in a disposable staging directory. The Linux kit tarballs did not match
+byte for byte: their old packaging captured build-time timestamps and also
+included that lock. The CLI archive comparison does not certify kit archive
+reproducibility.
+
 ## Verify an archive
 
 Check every archive and inspect one matching the current machine:

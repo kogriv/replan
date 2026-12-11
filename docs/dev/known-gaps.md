@@ -1164,16 +1164,16 @@ with it.
 
 Status: closed on 2026-12-02 (`task.self.ci-hardening`).
 
-Resolution: `.github/workflows/ci.yml` uses Go 1.26.11. The Go job runs
+Resolution: `.github/workflows/ci.yml` pins the Go version. The Go job runs
 `go test -race ./...` as its only test pass, then compiles, vets and
 test-compiles for `GOOS=windows` with `CGO_ENABLED=0`, then runs
 `govulncheck` at `golang.org/x/vuln` v1.10.0. The TaskJuggler job installs
 tj3 3.8.4 and runs the fifteen `WhenTJ3Available` tests, and fails if any of
-them skip. `.github/workflows/release.yml` runs `go test ./...` on Go 1.24.1
-before `scripts/build-release.sh`, with `GOTOOLCHAIN=local` so that build
-does not download a newer toolchain. `govulncheck` scans the CI toolchain.
-The release archives stay on Go 1.24.1 so a rebuild matches the published
-checksums.
+them skip. `.github/workflows/release.yml` resolves the selected tag's exact
+Go version and runs `go test ./...` before `scripts/build-release.sh`, with
+`GOTOOLCHAIN=local` to prevent switching compilers. `govulncheck` scans the
+CI toolchain. See the [release runbook](release-process.md) for the separate
+release pin and historical rebuild procedure.
 
 Backlog: `task.self.ci-hardening`.
 
