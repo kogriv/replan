@@ -9846,3 +9846,19 @@ tasks:
         object_type: work_package
         object_id: "2437"
         url: https://op.example.internal/work_packages/2437
+  - id: task.self.compare-agent-estimate-calibrations
+    title: Compare current and candidate agent-hour calibration on matched tasks
+    description: Compare the currently approved and candidate agent-hour estimates on identical frozen baselines. Report errors and bias on all usable tasks and separately on measured-only actuals; distinguish descriptive fit from out-of-sample performance. Do not approve or apply any calibration or change live dates.
+    type: implementation
+    tracking_status: review_ready
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.compare-agent-estimate-calibrations.codex
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2438"
+        url: https://op.example.internal/work_packages/2438

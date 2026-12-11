@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 337,
-  "count": 337,
+  "total": 338,
+  "count": 338,
   "_embedded": {
     "elements": [
       {
@@ -9767,6 +9767,35 @@
         "_links": {
           "self": {
             "href": "/api/v3/work_packages/2437"
+          },
+          "status": {
+            "title": "In progress"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2438,
+        "subject": "Compare current and candidate agent-hour calibration on matched tasks",
+        "description": {
+          "raw": "Compare the currently approved and candidate agent-hour estimates on identical frozen baselines. Report errors and bias on all usable tasks and separately on measured-only actuals; distinguish descriptive fit from out-of-sample performance. Do not approve or apply any calibration or change live dates."
+        },
+        "status": {
+          "name": "In progress"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2438"
           },
           "status": {
             "title": "In progress"

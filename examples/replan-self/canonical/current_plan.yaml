@@ -683,3 +683,5 @@ current_plan:
       id: task.self.patch-ci-go-toolchain
     - kind: task
       id: task.self.patch-release-go-toolchain
+    - kind: task
+      id: task.self.compare-agent-estimate-calibrations

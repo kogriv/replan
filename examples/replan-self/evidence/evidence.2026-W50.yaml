@@ -267,3 +267,13 @@ evidence:
     targets:
       - kind: task
         id: task.self.patch-release-go-toolchain
+  - id: evidence.self.compare-agent-estimate-calibrations-ready
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-11T17:21:48+07:00"
+    summary: Paired evaluation of the current and preview calibrations; report docs/dev/agent-estimate-calibration-2026-12-11.md. Rounded short-task MAE was 8.43 vs 11.03 minutes on 39 post-approval tasks; measured-only 8.38 vs 10.72 on 37. Rolling shorter-task evaluation 8.20 vs 9.93 on 24; measured-only 8.20 vs 10.55. Recommend retaining the active factor. No calibration or live date writes.
+    targets:
+      - kind: task
+        id: task.self.compare-agent-estimate-calibrations
