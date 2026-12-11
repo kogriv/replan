@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 339,
-  "count": 339,
+  "total": 340,
+  "count": 340,
   "_embedded": {
     "elements": [
       {
@@ -9820,11 +9820,40 @@
         },
         "estimatedTime": "PT0H",
         "spentTime": "PT0H",
+        "startDate": "2026-12-11",
+        "dueDate": "2026-12-11",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2439"
+          },
+          "status": {
+            "title": "In progress"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2440,
+        "subject": "Verify accumulated release preparation on GitHub Actions",
+        "description": {
+          "raw": "Verify pushed main with hosted CI, and run the historical Release build check without attestation or publication. Record outcomes, CI consumption and what still needs verification on a new release candidate. Do not create a tag, publish a release or switch consumers."
+        },
+        "status": {
+          "name": "In progress"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
         "startDate": "",
         "dueDate": "",
         "_links": {
           "self": {
-            "href": "/api/v3/work_packages/2439"
+            "href": "/api/v3/work_packages/2440"
           },
           "status": {
             "title": "In progress"

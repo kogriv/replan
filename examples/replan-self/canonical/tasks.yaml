@@ -9868,7 +9868,9 @@ tasks:
     title: Verify future release binaries before publication
     description: Verify locally built CLI and agent-kit archives against checksums and the exact release Go pin, then run govulncheck in binary mode. Keep historical checksum reproduction independent and fail closed for new candidates. Verify locally with no push, tags, publication, deployment or date changes.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
+    planned_start: "2026-12-11"
+    planned_finish: "2026-12-11"
     assignee_hint:
       kind: resource
       id: resource.human.maintainer
@@ -9882,3 +9884,19 @@ tasks:
         object_type: work_package
         object_id: "2439"
         url: https://op.example.internal/work_packages/2439
+  - id: task.self.verify-release-preparation-on-github
+    title: Verify accumulated release preparation on GitHub Actions
+    description: Verify pushed main with hosted CI, and run the historical Release build check without attestation or publication. Record outcomes, CI consumption and what still needs verification on a new release candidate. Do not create a tag, publish a release or switch consumers.
+    type: implementation
+    tracking_status: in_progress
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.verify-release-preparation-on-github.ci
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2440"
+        url: https://op.example.internal/work_packages/2440

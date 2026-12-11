@@ -2045,3 +2045,9 @@ openproject_private_bindings:
         object_type: work_package
         object_id: "2439"
         url: https://op.example.internal/work_packages/2439
+    - replan_task_id: task.self.verify-release-preparation-on-github
+      source_ref:
+        source: openproject
+        object_type: work_package
+        object_id: "2440"
+        url: https://op.example.internal/work_packages/2440
