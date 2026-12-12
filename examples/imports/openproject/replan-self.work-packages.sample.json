@@ -10306,7 +10306,7 @@
           "raw": "Reconcile all eleven technical findings with accepted fixes, tests and remaining limitations. Prepare a staged release plan covering CLI, Agent Kits, compatibility, plugin and overlay rollout, verification, rollback and consumer handoff. Planning only: no release builds, pushes, tags, publication or deployment."
         },
         "status": {
-          "name": "In progress"
+          "name": "Developed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10320,7 +10320,7 @@
             "href": "/api/v3/work_packages/2456"
           },
           "status": {
-            "title": "In progress"
+            "title": "Developed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

@@ -1068,3 +1068,23 @@ evidence:
     targets:
       - kind: project
         id: project.replan-self
+  - id: evidence.self.audit-release-plan-review
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T19:35:40+07:00"
+    summary: The dedicated executor mapped the eleven findings to fixes and reviewed release gates, compatibility, plugin rollout and rollback. The parent reconciled the release inventory with the actual prior release. Measured execution time 99611 ms.
+    targets:
+      - kind: task
+        id: task.self.plan-v062-after-technical-audit
+  - id: evidence.self.audit-release-plan-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T19:38:44+07:00"
+    summary: Mapped all eleven findings to eight accepted packages and verified all eight baselines. Release plan at fcc7a11b. Confirmed prior release has eleven downloads, not thirteen. Offline staging and checksum checks used existing preview archives with a stub for publication. Missing and changed archives both stopped the rehearsal. No release, tag, remote CI or plugin rollout.
+    targets:
+      - kind: task
+        id: task.self.plan-v062-after-technical-audit

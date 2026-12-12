@@ -10176,7 +10176,7 @@ tasks:
     title: Review audit closure and plan the v0.6.2 maintenance release
     description: 'Reconcile all eleven technical findings with accepted fixes, tests and remaining limitations. Prepare a staged release plan covering CLI, Agent Kits, compatibility, plugin and overlay rollout, verification, rollback and consumer handoff. Planning only: no release builds, pushes, tags, publication or deployment.'
     type: planning
-    tracking_status: in_progress
+    tracking_status: review_ready
     assignee_hint:
       kind: resource
       id: resource.human.maintainer
