@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 346,
-  "count": 346,
+  "total": 347,
+  "count": 347,
   "_embedded": {
     "elements": [
       {
@@ -10031,6 +10031,35 @@
           },
           "status": {
             "title": "Closed"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2447,
+        "subject": "Audit RePlan technical correctness after v0.6.1",
+        "description": {
+          "raw": "Run an independent technical audit of the published v0.6.1 code and current committed state. Review architecture, persistence and recovery, planning and actuals, CLI contracts, scoped OpenProject integration, and release reproducibility. Record evidence-backed findings and test gaps. Do not edit product code or touch live systems."
+        },
+        "status": {
+          "name": "In progress"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2447"
+          },
+          "status": {
+            "title": "In progress"
           },
           "assignee": {
             "href": "/api/v3/users/101",

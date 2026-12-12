@@ -20963,3 +20963,17 @@ resource_demands:
     remaining_amount: 0
     criticality: required
     status: consumed
+  - id: resource_demand.audit-replan-technical-v061.codex
+    task_ref:
+      kind: task
+      id: task.self.audit-replan-technical-v061
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 0.5
+    remaining_amount: 0.5
+    criticality: required
+    status: active

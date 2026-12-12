@@ -630,3 +630,15 @@ evidence:
     targets:
       - kind: task
         id: task.self.publish-v061-release-and-notify-consumers
+  - id: evidence.self.audit-replan-technical-v061-approval
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T13:55:04+07:00"
+    confidence: observed
+    summary: Maintainer requested an independent deep technical audit by a separate reviewer. Reports only; do not make fixes, push changes or touch any live project.
+    targets:
+      - kind: project
+        id: project.replan-self

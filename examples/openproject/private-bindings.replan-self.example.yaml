@@ -2087,3 +2087,9 @@ openproject_private_bindings:
         object_type: work_package
         object_id: "2446"
         url: https://op.example.internal/work_packages/2446
+    - replan_task_id: task.self.audit-replan-technical-v061
+      source_ref:
+        source: openproject
+        object_type: work_package
+        object_id: "2447"
+        url: https://op.example.internal/work_packages/2447

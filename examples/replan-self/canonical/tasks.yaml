@@ -10004,3 +10004,19 @@ tasks:
         object_type: work_package
         object_id: "2446"
         url: https://op.example.internal/work_packages/2446
+  - id: task.self.audit-replan-technical-v061
+    title: Audit RePlan technical correctness after v0.6.1
+    description: Run an independent technical audit of the published v0.6.1 code and current committed state. Review architecture, persistence and recovery, planning and actuals, CLI contracts, scoped OpenProject integration, and release reproducibility. Record evidence-backed findings and test gaps. Do not edit product code or touch live systems.
+    type: implementation
+    tracking_status: in_progress
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.audit-replan-technical-v061.codex
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2447"
+        url: https://op.example.internal/work_packages/2447
