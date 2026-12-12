@@ -9842,7 +9842,7 @@
           "raw": "Verify pushed main with hosted CI, and run the historical Release build check without attestation or publication. Record outcomes, CI consumption and what still needs verification on a new release candidate. Do not create a tag, publish a release or switch consumers."
         },
         "status": {
-          "name": "In progress"
+          "name": "Closed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -9856,7 +9856,7 @@
             "href": "/api/v3/work_packages/2440"
           },
           "status": {
-            "title": "In progress"
+            "title": "Closed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

@@ -20811,7 +20811,18 @@ resource_demands:
     planned_amount: 30
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
+    overrun_review:
+      acknowledged_forecast: 61
+      unit: ci_minutes
+      reason: 'Maintainer confirmed 31 additional CI minutes: 61 measured against 30 planned.'
+      reviewed_by:
+        kind: actor
+        id: actor.human.maintainer
+      reviewed_at: "2026-12-12T11:21:42+07:00"
+      evidence_refs:
+        - kind: evidence
+          id: evidence.self.accept-verify-release-preparation-on-github
   - id: resource_demand.verify-end-to-end-openproject-onboarding.codex
     task_ref:
       kind: task

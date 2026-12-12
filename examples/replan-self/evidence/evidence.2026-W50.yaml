@@ -398,3 +398,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.verify-end-to-end-openproject-onboarding
+  - id: evidence.self.accept-verify-release-preparation-on-github
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T11:21:42+07:00"
+    confidence: observed
+    summary: 'Maintainer accepted the hosted release preparation check and acknowledged the measured CI overrun: 61 rounded job minutes against 30 planned (+31). Preserve both task date fields. No tag or publication authorized.'
+    targets:
+      - kind: task
+        id: task.self.verify-release-preparation-on-github

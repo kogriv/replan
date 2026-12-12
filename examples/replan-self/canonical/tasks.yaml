@@ -9888,7 +9888,7 @@ tasks:
     title: Verify accumulated release preparation on GitHub Actions
     description: Verify pushed main with hosted CI, and run the historical Release build check without attestation or publication. Record outcomes, CI consumption and what still needs verification on a new release candidate. Do not create a tag, publish a release or switch consumers.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     assignee_hint:
       kind: resource
       id: resource.human.maintainer
