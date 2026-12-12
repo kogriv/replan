@@ -45,6 +45,7 @@ class ToolkitVersionsTest(unittest.TestCase):
                 "1": {
                     "subject": "One", "lockVersion": 3,
                     "estimatedTime": "PT1H", "_links": {
+                        "project": {"href": "/api/v3/projects/9"},
                         "version": {"href": "/api/v3/versions/10", "title": "Old"},
                     },
                 },

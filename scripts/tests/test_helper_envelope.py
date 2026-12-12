@@ -236,6 +236,19 @@ class NormalizeTest(unittest.TestCase):
         self.assertNotIn("failed_step", out)
 
 
+def demo_wp(wp_id, lock, **fields):
+    links = fields.pop("_links", {})
+    links["project"] = {"href": "/api/v3/projects/9"}
+    return {"id": int(wp_id), "lockVersion": lock, "_links": links, **fields}
+
+
+def status_wp(path, saved=False):
+    name, number = ("Developed", 2) if saved else ("New", 1)
+    return demo_wp(path.rsplit("/", 1)[-1], 4 if saved else 3, _links={
+        "status": {"title": name, "href": f"/api/v3/statuses/{number}"}
+    })
+
+
 class ExitCodeFromOkTest(unittest.TestCase):
     """A helper that ran to the end exits from its ok: 0, 11 when it needs
     attention, 7 for a partial apply (finding C-02)."""
@@ -271,13 +284,13 @@ class ExitCodeFromOkTest(unittest.TestCase):
 
     def status_path_case(self, *, current, tracking_status, transitions,
                          apply="", status_path="forward", fail_patch=0,
-                         extra_statuses=()):
+                         extra_statuses=(), drift=""):
         names = [
             "New", "To be scheduled", "In progress", "On hold", "Developed",
             "Closed", "Rejected", *extra_statuses,
         ]
         hrefs = {name: f"/api/v3/statuses/{index + 1}" for index, name in enumerate(names)}
-        state = {"status": current, "lock": 3}
+        state = {"status": "In progress" if drift == "before_form" else current, "lock": 3}
         patches = []
         forms = []
 
@@ -295,6 +308,8 @@ class ExitCodeFromOkTest(unittest.TestCase):
                 return json.loads(self.rfile.read(length) or b"{}")
 
             def do_GET(self):
+                if self.path == "/api/v3/projects/demo":
+                    return self.reply({"id": 9, "identifier": "demo"})
                 if self.path == "/api/v3/statuses":
                     self.reply({"_embedded": {"elements": [
                         {"name": name, "_links": {"self": {"href": href}}}
@@ -304,7 +319,7 @@ class ExitCodeFromOkTest(unittest.TestCase):
                     self.reply({
                         "id": 1,
                         "lockVersion": state["lock"],
-                        "_links": {"status": {
+                        "_links": {"project": {"href": "/api/v3/projects/9"}, "status": {
                             "href": hrefs[state["status"]],
                             "title": state["status"],
                         }},
@@ -313,6 +328,8 @@ class ExitCodeFromOkTest(unittest.TestCase):
             def do_POST(self):
                 self.consume()
                 forms.append(state["status"])
+                if drift == "after_form":
+                    state["lock"] += 1
                 self.reply({"_embedded": {"schema": {"status": {"_links": {
                     "allowedValues": [
                         {"href": hrefs[name]} for name in transitions.get(state["status"], ())
@@ -330,12 +347,18 @@ class ExitCodeFromOkTest(unittest.TestCase):
                 if payload["lockVersion"] != state["lock"]:
                     self.reply({"message": "stale lock"}, 409)
                     return
+                if drift == "old_response":
+                    return self.reply(demo_wp(1, state["lock"] + 1, _links={
+                        "status": {"title": state["status"], "href": target_href},
+                    }))
                 state["status"] = target
                 state["lock"] += 1
                 self.reply({
-                    "lockVersion": state["lock"],
-                    "_links": {"status": {"href": target_href, "title": target}},
+                    "id": 1, "lockVersion": state["lock"],
+                    "_links": {"project": {"href": "/api/v3/projects/9"}, "status": {"href": target_href, "title": target}},
                 })
+                if drift == "between_steps":
+                    state["lock"] += 1
 
             def log_message(self, *args):
                 pass
@@ -664,10 +687,12 @@ class ExitCodeFromOkTest(unittest.TestCase):
                 return self.rfile.read(length)
 
             def do_GET(self):
+                if self.path == "/api/v3/projects/demo":
+                    return self.reply({"id": 9, "identifier": "demo"})
                 if self.path == "/api/v3/statuses":
                     self.reply({"_embedded": {"elements": [{"name": n, "_links": {"self": {"href": h}}} for n, h in statuses.items()]}})
                 else:
-                    self.reply({"id": self.path.rsplit("/", 1)[-1], "lockVersion": 3})
+                    self.reply(status_wp(self.path))
 
             def do_POST(self):
                 self.body()
@@ -676,7 +701,7 @@ class ExitCodeFromOkTest(unittest.TestCase):
 
             def do_PATCH(self):
                 self.body()
-                self.reply({"lockVersion": 4, "_links": {"status": {"title": "Developed"}}})
+                self.reply(status_wp(self.path, saved=True))
 
             def log_message(self, *args):
                 pass
@@ -711,6 +736,36 @@ class ExitCodeFromOkTest(unittest.TestCase):
                     self.assertFalse(out["ok"])
                     self.assertEqual([s["reason"] for s in out["skipped"]], ["openproject_workflow_transition_not_allowed"])
                     self.assertEqual(sum(1 for a in out["actions"] if a.get("updated_lock_version") is not None), want_applied)
+
+    def test_status_push_stops_before_first_form_on_drift(self):
+        code, out, patches, forms, _ = self.status_path_case(
+            current="New", tracking_status="review_ready", apply="1", drift="before_form",
+            transitions={"New": ("Developed",)},
+        )
+        self.assertEqual((code, patches, forms), (11, [], []), out)
+        self.assertEqual(out["error_codes"], ["openproject_write_guard_failed"])
+        self.assertIn("Re-preview", " ".join(out["operator_next_steps"]))
+        self.assertNotIn("applied_so_far", out)
+
+    def test_status_push_never_adopts_newer_lock_or_accepts_old_status(self):
+        for drift in ("after_form", "old_response", "between_steps"):
+            with self.subTest(drift=drift):
+                forward = drift == "between_steps"
+                code, out, patches, forms, _ = self.status_path_case(
+                    current="New", tracking_status="review_ready", apply="1", drift=drift,
+                    status_path="forward" if forward else "direct",
+                    transitions={"New": ("In progress" if forward else "Developed",),
+                                 "In progress": ("Developed",)},
+                )
+                self.assertEqual(code, 7 if forward else 6, out)
+                if forward:
+                    self.assertEqual(out["error_codes"], ["openproject_write_guard_failed"])
+                self.assertEqual(forms, ["New"])
+                self.assertEqual([p["payload"]["lockVersion"] for p in patches], [3])
+                self.assertEqual(len(out.get("applied_so_far", [])), int(forward))
+                self.assertEqual(bool(out["failed_step"].get("may_have_been_applied")), drift == "old_response")
+                if drift == "after_form":
+                    self.assertEqual(out["errors"][0]["status"], 409)
 
     def test_status_push_default_direct_is_unchanged(self):
         code, out, patches, forms, _ = self.status_path_case(
@@ -1027,7 +1082,11 @@ class ExitCodeFromOkTest(unittest.TestCase):
                 self.end_headers()
                 self.wfile.write(data)
             def do_GET(self):
+                if self.path == "/api/v3/projects/demo":
+                    return self.reply({"id": 9, "identifier": "demo"})
                 requested.append(self.path)
+                if self.path == "/api/v3/work_packages/1":
+                    return self.reply(status_wp(self.path))
                 if self.path == "/api/v3/statuses":
                     self.reply({"total": 2, "pageSize": 1, "offset": 1, "_embedded": {"elements": [
                         {"name": "New", "_links": {"self": {"href": "/api/v3/statuses/1"}}},
@@ -1094,13 +1153,15 @@ class ExitCodeFromOkTest(unittest.TestCase):
                         self.rfile.read(int(self.headers.get("Content-Length") or 0))
 
                     def do_GET(self):
+                        if self.path == "/api/v3/projects/demo":
+                            return self.reply({"id": 9, "identifier": "demo"})
                         if self.path == "/api/v3/statuses":
                             self.reply({"_embedded": {"elements": [
                                 {"name": name, "_links": {"self": {"href": href}}}
                                 for name, href in statuses.items()
                             ]}})
                         else:
-                            self.reply({"id": self.path.rsplit("/", 1)[-1], "lockVersion": 3})
+                            self.reply(status_wp(self.path))
 
                     def do_POST(self):
                         self.consume()
@@ -1114,7 +1175,7 @@ class ExitCodeFromOkTest(unittest.TestCase):
                         if len(patch_ids) == fail_on:
                             self.reply({"message": "stand-in failure"}, 500)
                         else:
-                            self.reply({"lockVersion": 4, "_links": {"status": {"title": "Developed"}}})
+                            self.reply(status_wp(self.path, saved=True))
 
                     def log_message(self, *args):
                         pass
@@ -1151,6 +1212,12 @@ class ExitCodeFromOkTest(unittest.TestCase):
                 server.shutdown()
 
     def test_status_push_reports_first_patch_when_second_form_read_fails(self):
+        self.check_second_status(False)
+
+    def test_status_push_stops_before_form_on_second_status_drift(self):
+        self.check_second_status(True)
+
+    def check_second_status(self, drift):
         tasks = [
             {"id": f"task.{name}", "title": name.upper(), "tracking_status": "review_ready"}
             for name in ("a", "b", "c")
@@ -1171,13 +1238,15 @@ class ExitCodeFromOkTest(unittest.TestCase):
                 self.rfile.read(int(self.headers.get("Content-Length") or 0))
 
             def do_GET(self):
+                if self.path == "/api/v3/projects/demo":
+                    return self.reply({"id": 9, "identifier": "demo"})
                 if self.path == "/api/v3/statuses":
                     self.reply({"_embedded": {"elements": [
                         {"name": "New", "_links": {"self": {"href": "/api/v3/statuses/1"}}},
                         {"name": "Developed", "_links": {"self": {"href": "/api/v3/statuses/2"}}},
                     ]}})
                 else:
-                    self.reply({"id": self.path.rsplit("/", 1)[-1], "lockVersion": 3})
+                    self.reply(status_wp(self.path, saved=drift and self.path.endswith("/2")))
 
             def do_POST(self):
                 self.consume()
@@ -1193,7 +1262,7 @@ class ExitCodeFromOkTest(unittest.TestCase):
             def do_PATCH(self):
                 self.consume()
                 patch_ids.append(self.path.rsplit("/", 1)[-1])
-                self.reply({"lockVersion": 4, "_links": {"status": {"title": "Developed"}}})
+                self.reply(status_wp(self.path, saved=True))
 
             def log_message(self, *args):
                 pass
@@ -1222,7 +1291,10 @@ class ExitCodeFromOkTest(unittest.TestCase):
                 },
             )
 
-            self.assertEqual((code, patch_ids, form_ids), (7, ["1"], ["1", "2"]), out)
+            self.assertEqual((code, patch_ids, form_ids), (7, ["1"], ["1"] if drift else ["1", "2"]), out)
+            if drift:
+                self.assertEqual(out["error_codes"], ["openproject_write_guard_failed"])
+                self.assertIn("Re-preview", " ".join(out["operator_next_steps"]))
             self.assertEqual(out["applied_so_far"][0]["work_package_id"], "1")
             self.assertEqual(out["failed_step"]["work_package_id"], "2")
             self.assertNotIn("may_have_been_applied", out["failed_step"])
@@ -1246,8 +1318,11 @@ class ExitCodeFromOkTest(unittest.TestCase):
                 self.wfile.write(data)
 
             def do_GET(self):
-                self.reply({"id": self.path.rsplit("/", 1)[-1], "lockVersion": 3,
-                            "startDate": "2026-10-20", "dueDate": "2026-10-20"})
+                if self.path == "/api/v3/projects/demo":
+                    return self.reply({"id": 9, "identifier": "demo"})
+                if self.path == "/api/v3/days/week":
+                    return self.reply({"_embedded": {"elements": []}})
+                self.reply(demo_wp(self.path.rsplit("/", 1)[-1], 3, startDate="2026-10-20", dueDate="2026-10-20"))
 
             def do_PATCH(self):
                 self.rfile.read(int(self.headers.get("Content-Length") or 0))
@@ -1255,8 +1330,8 @@ class ExitCodeFromOkTest(unittest.TestCase):
                 if len(patch_ids) == 2:
                     self.reply({"message": "stand-in failure"}, 500)
                 else:
-                    self.reply({"lockVersion": 4, "startDate": "2026-10-21", "dueDate": "2026-10-22",
-                                "scheduleManually": True})
+                    self.reply(demo_wp(patch_ids[-1], 4, startDate="2026-10-21",
+                                   dueDate="2026-10-22", scheduleManually=True))
 
             def log_message(self, *args):
                 pass
@@ -1291,6 +1366,17 @@ class ExitCodeFromOkTest(unittest.TestCase):
         server.shutdown()
 
     def test_date_push_reports_first_patch_when_second_apply_read_fails(self):
+        self.check_second_date("failure")
+
+    def test_date_push_moved_owner_preflight_blocks_all_writes(self):
+        self.check_second_date("preflight")
+
+    def test_date_push_stops_on_second_lock_or_date_drift(self):
+        for drift in ("lock", "date", "owner", "receipt", "conflict"):
+            with self.subTest(drift=drift):
+                self.check_second_date(drift)
+
+    def check_second_date(self, drift):
         tasks = [
             {"id": f"task.{name}", "title": name.upper(), "tracking_status": "in_progress",
              "planned_start": "2026-10-21", "planned_finish": "2026-10-22"}
@@ -1309,19 +1395,39 @@ class ExitCodeFromOkTest(unittest.TestCase):
                 self.wfile.write(data)
 
             def do_GET(self):
+                if self.path == "/api/v3/projects/demo":
+                    return self.reply({"id": 9, "identifier": "demo"})
+                if self.path == "/api/v3/days/week":
+                    return self.reply({"_embedded": {"elements": []}})
+                if self.path.startswith("/api/v3/days/"):
+                    return self.reply({"working": True})
                 wp_id = self.path.rsplit("/", 1)[-1]
                 get_counts[wp_id] = get_counts.get(wp_id, 0) + 1
-                if wp_id == "2" and get_counts[wp_id] == 2:
-                    self.reply({"message": "stand-in read failure"}, 500)
+                if wp_id == "2" and drift == "preflight":
+                    return self.reply({"id": 2, "lockVersion": 3, "startDate": "2026-10-20", "dueDate": "2026-10-20",
+                                       "_links": {"project": {"href": "/api/v3/projects/10"}}})
+                if wp_id == "2" and get_counts[wp_id] == 2 and drift not in ("receipt", "conflict"):
+                    if drift == "owner":
+                        return self.reply(demo_wp(wp_id, 3, startDate="2026-10-20", dueDate="2026-10-20",
+                                                  _embedded={"project": {"id": 10}}))
+                    if drift == "failure":
+                        return self.reply({"message": "stand-in read failure"}, 500)
+                    self.reply(demo_wp(wp_id, 4 if drift == "lock" else 3,
+                                       startDate="2026-10-19" if drift == "date" else "2026-10-20",
+                                       dueDate="2026-10-20"))
                 else:
-                    self.reply({"id": wp_id, "lockVersion": 3,
-                                "startDate": "2026-10-20", "dueDate": "2026-10-20"})
+                    self.reply(demo_wp(wp_id, 3, startDate="2026-10-20", dueDate="2026-10-20"))
 
             def do_PATCH(self):
                 self.rfile.read(int(self.headers.get("Content-Length") or 0))
                 patch_ids.append(self.path.rsplit("/", 1)[-1])
-                self.reply({"lockVersion": 4, "startDate": "2026-10-21", "dueDate": "2026-10-22",
-                            "scheduleManually": True})
+                if patch_ids[-1] == "2":
+                    if drift == "conflict":
+                        return self.reply({"message": "stale lock"}, 409)
+                    return self.reply(demo_wp(2, 4, startDate="2026-10-20",
+                                              dueDate="2026-10-20", scheduleManually=True))
+                self.reply(demo_wp(patch_ids[-1], 4, startDate="2026-10-21",
+                                   dueDate="2026-10-22", scheduleManually=True))
 
             def log_message(self, *args):
                 pass
@@ -1350,10 +1456,25 @@ class ExitCodeFromOkTest(unittest.TestCase):
                 },
             )
 
-            self.assertEqual((code, patch_ids), (7, ["1"]), out)
+            if drift in ("preflight", "lock", "date", "owner"):
+                self.assertEqual(out["error_codes"], ["openproject_write_guard_failed"])
+                self.assertIn("Re-preview", " ".join(out["operator_next_steps"]))
+            if drift == "preflight":
+                self.assertEqual((code, patch_ids), (11, []), out)
+                self.assertNotIn("applied_so_far", out)
+                return
+            if drift == "conflict":
+                self.assertEqual(out["errors"][0]["status"], 409)
+            attempted = ["1", "2"] if drift in ("receipt", "conflict") else ["1"]
+            self.assertEqual((code, patch_ids), (7, attempted), out)
+            self.assertEqual(len(out["applied_so_far"]), 1)
             self.assertEqual(out["applied_so_far"][0]["work_package_id"], "1")
             self.assertEqual(out["failed_step"]["work_package_id"], "2")
-            self.assertNotIn("may_have_been_applied", out["failed_step"])
+            self.assertEqual(bool(out["failed_step"].get("may_have_been_applied")), drift == "receipt")
+            if drift == "receipt":
+                self.assertEqual([(d["sent"], d["stored"]) for d in out["failed_step"]["stored_date_differences"]],
+                                 [("2026-10-21", "2026-10-20"), ("2026-10-22", "2026-10-20")])
+            self.assertIn("Re-preview", " ".join(out["operator_next_steps"]))
         server.shutdown()
 
     def test_relation_apply_writes_first_binding_before_second_post_failure(self):

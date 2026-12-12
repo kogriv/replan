@@ -52,6 +52,7 @@ class WorkingDaysToolkitTest(unittest.TestCase):
                     self.reply({
                         "id": 1,
                         "subject": "Task A",
+                        "_links": {"project": {"href": "/api/v3/projects/42"}},
                         "lockVersion": 3,
                         "startDate": "2026-10-19",
                         "dueDate": "2026-10-20",
@@ -89,6 +90,7 @@ class WorkingDaysToolkitTest(unittest.TestCase):
                 owner.patches.append(payload)
                 response = {
                     "id": 1,
+                    "_links": {"project": {"href": "/api/v3/projects/42"}},
                     "lockVersion": 4,
                     "startDate": payload.get("startDate", "2026-10-19"),
                     "dueDate": payload.get("dueDate", "2026-10-20"),

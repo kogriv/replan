@@ -125,9 +125,11 @@ class CancelledOpenProjectDependenciesTest(unittest.TestCase):
             "posts": [], "deletes": [], "patches": [],
             "relations": list(relations),
             "work_packages": {
-                "1": {"id": 1, "lockVersion": 1, "startDate": "2026-11-10",
+                "1": {"id": 1, "lockVersion": 1, "_links": {"project": {"href": "/api/v3/projects/9"}},
+                      "startDate": "2026-11-10",
                       "dueDate": "2026-11-11", "scheduleManually": True},
-                "2": {"id": 2, "lockVersion": 1, "startDate": "2026-11-18",
+                "2": {"id": 2, "lockVersion": 1, "_links": {"project": {"href": "/api/v3/projects/9"}},
+                      "startDate": "2026-11-18",
                       "dueDate": "2026-11-19", "scheduleManually": True},
             },
         }
@@ -149,6 +151,8 @@ class CancelledOpenProjectDependenciesTest(unittest.TestCase):
                 return json.loads(self.rfile.read(length) or b"{}")
 
             def do_GET(self):
+                if self.path == "/api/v3/projects/test":
+                    return self.reply({"id": 9, "identifier": "test"})
                 path = self.path.split("?", 1)[0]
                 if path == "/api/v3/relations":
                     self.reply({"total": len(state["relations"]), "pageSize": 500,

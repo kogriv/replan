@@ -122,8 +122,10 @@ class ToolkitUpdateTextTest(unittest.TestCase):
                 self.wfile.write(data)
 
             def do_GET(self):
+                if self.path == "/api/v3/projects/demo":
+                    return self.send_json(200, {"id": 9, "identifier": "demo"})
                 self.send_json(200, {"id": 1, "subject": state["subject"], "description": {"raw": "Old"}, "lockVersion": 3,
-                                     "_links": {"self": {"href": "/api/v3/work_packages/1"}}})
+                                     "_links": {"project": {"href": "/api/v3/projects/9"}, "self": {"href": "/api/v3/work_packages/1"}}})
 
             def do_PATCH(self):
                 length = int(self.headers.get("Content-Length", "0"))
@@ -139,6 +141,7 @@ class ToolkitUpdateTextTest(unittest.TestCase):
                         "id": 1,
                         "subject": payload.get("subject", state["subject"]),
                         "description": {"raw": description},
+                        "_links": {"project": {"href": "/api/v3/projects/9"}},
                         "lockVersion": 4,
                     })
 

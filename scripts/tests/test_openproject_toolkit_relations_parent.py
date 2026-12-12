@@ -52,9 +52,11 @@ class ToolkitRelationsParentTest(unittest.TestCase):
 
             def work_package(self, work_package_id):
                 item = state["work_packages"][work_package_id]
-                return {"id": int(work_package_id), **item}
+                return {"id": int(work_package_id), **item, "_links": {"project": {"href": "/api/v3/projects/9"}, **item.get("_links", {})}}
 
             def do_GET(self):
+                if self.path == "/api/v3/projects/demo":
+                    return self.reply({"id": 9, "identifier": "demo"})
                 path = self.path.split("?", 1)[0]
                 if path == "/api/v3/days/week":
                     self.reply({"_embedded": {"elements": [

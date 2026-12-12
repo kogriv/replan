@@ -708,6 +708,23 @@ else:
 
 toolkit_dry_env = dict(os.environ)
 toolkit_dry_env.pop("REPLAN_APPLY", None)
+if mode == "apply" and settings.from_file:
+    refuse("apply_not_allowed_with_fixture", "Acceptance needs a live work package under apply", 2)
+if not token_missing or settings.from_file:
+    toolkit_dry_env["REPLAN_INTERNAL_ACCEPT_INSPECT"] = "1"
+    inspect_command = toolkit + ["work-package", "inspect", "--task", task_id]
+    inspect = preflight_json(inspect_command, env=toolkit_dry_env)
+    rows = inspect.get("items") or []
+    if len(rows) != 1:
+        refuse("openproject_work_package_count", f"task {task_id} must resolve to exactly one OpenProject work package; found {len(rows)}", 2, kind="task", target_id=task_id)
+    wp = rows[0]
+    if not settings.from_file:
+        if not wp.get("expectation") or not wp.get("title") or wp["title"] != task.get("title"):
+            refuse("stale_openproject_binding", "Bound work package does not match the task.",
+                   helper_envelope.EXIT["attention"],
+                   extra={"operator_next_steps": [helper_envelope.OpenProjectWriteGuard.guidance]})
+        expectation = wp["expectation"]
+        toolkit_dry_env["REPLAN_INTERNAL_ACCEPT_WP"] = json.dumps(expectation)
 actual_window_result = actual_window_preview.get("result") or {}
 actual_start = actual_window_result.get("new_planned_start", "")
 actual_finish = actual_window_result.get("new_planned_finish", "")
@@ -732,12 +749,6 @@ op_step = None
 if token_missing and not settings.from_file:
     op_step = step(9, "update_openproject_status", "skipped", f"{settings.token_env} is not set", toolkit + ["work-package", "update-status", "--task", task_id, "--status", "accepted"])
 else:
-    inspect_command = toolkit + ["work-package", "inspect", "--task", task_id]
-    inspect = preflight_json(inspect_command, env=toolkit_dry_env)
-    rows = inspect.get("items") or []
-    if len(rows) != 1:
-        refuse("openproject_work_package_count", f"task {task_id} must resolve to exactly one OpenProject work package; found {len(rows)}", 2, kind="task", target_id=task_id)
-    wp = rows[0]
     update_command = toolkit + ["work-package", "update-status", "--task", task_id, "--status", "accepted"]
     if wp.get("mapped_status") == "accepted":
         op_step = step(9, "update_openproject_status", "already_done", f"work package {wp.get('work_package_id', '')} already has accepted status", update_command, work_package_id=wp.get("work_package_id", ""), inspect=inspect)
@@ -825,6 +836,10 @@ def apply_one(item, command, env=None):
     return answer
 
 
+# Validate the composite preview again at the boundary before real local writes,
+# including when neither OpenProject step would need to PATCH.
+preflight_json(inspect_command, env=toolkit_dry_env)
+
 try:
     for item in planned:
         if item["state"] != "would_run" or item["step"] > 5:
@@ -835,9 +850,12 @@ try:
         apply_one(actual_window_step, actual_window_command)
 
     if date_step["state"] == "would_run":
-        toolkit_apply_env = dict(os.environ)
+        toolkit_apply_env = dict(toolkit_dry_env)
         toolkit_apply_env["REPLAN_APPLY"] = "1"
-        apply_one(date_step, date_step["command"], env=toolkit_apply_env)
+        saved = apply_one(date_step, date_step["command"], env=toolkit_apply_env)
+        expectation["lock"] = saved["actions"][0]["updated_lock_version"]
+        expectation["dates"] = [actual_start, actual_finish]
+        toolkit_dry_env["REPLAN_INTERNAL_ACCEPT_WP"] = json.dumps(expectation)
 
     new_proposal_ids = []
     if proposal_step["state"] == "would_run":
@@ -845,7 +863,7 @@ try:
         new_proposal_ids = [item.get("id") for item in (answer.get("result") or {}).get("proposals") or [] if item.get("id")]
 
     if op_step["state"] == "would_run":
-        toolkit_apply_env = dict(os.environ)
+        toolkit_apply_env = dict(toolkit_dry_env)
         toolkit_apply_env["REPLAN_APPLY"] = "1"
         apply_one(op_step, op_step["command"], env=toolkit_apply_env)
 
@@ -879,6 +897,11 @@ except StepFailure as exc:
         extra["applied_so_far"] = partial_apply.applied_so_far
     if partial_apply.failed_step:
         extra["failed_step"] = partial_apply.failed_step
+        if exc.answer and partial_apply.failed_step.get("step") in (7, 9):
+            extra["failed_command_result"] = exc.answer
+            if (any(item.get("outcome_unknown") for item in exc.answer.get("errors", []))
+                    or any(item.get("may_have_been_applied") for item in exc.answer.get("actions", []))):
+                extra["failed_step"]["may_have_been_applied"] = True
     out = {
         "ok": False,
         "command": COMMAND,
@@ -890,7 +913,7 @@ except StepFailure as exc:
         "errors": [error],
         "operator_next_steps": [
             "Inspect applied_so_far and failed_step.",
-            "Run accept-task again; it recomputes done-state from RePlan and OpenProject and resumes at unfinished work.",
+            "Inspect any unconfirmed OpenProject effect and re-preview accept-task before resuming.",
         ],
         **extra,
     }

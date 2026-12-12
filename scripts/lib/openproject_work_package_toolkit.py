@@ -25,6 +25,7 @@ from openproject_http import (
 )
 import helper_envelope
 import openproject_bindings
+import openproject_http as op
 import openproject_rescheduling
 import openproject_working_days
 from openproject_status_map import (
@@ -814,12 +815,22 @@ def first_type_href(project):
         return href
     return ""
 
-def patch_work_package(work_package_id, payload):
-    wp = live_work_package(work_package_id)
-    body = {"lockVersion": wp.get("lockVersion")}
-    body.update(payload)
-    _, updated = client.request_json("PATCH", f"/api/v3/work_packages/{urllib.parse.quote(work_package_id)}", body, expected=(200,))
-    return updated
+def checked_project():
+    project = op.write_project(client, openproject_project_id)
+    openproject_bindings.check_write_bindings(binding_maps()[0], project)
+    return project
+
+
+def check_target(wp, wp_id, project):
+    lock = op.check_work_package(wp, wp_id, project)
+    expectation = os.environ.get("REPLAN_INTERNAL_ACCEPT_WP")
+    if expectation:
+        expected = json.loads(expectation)
+        if (wp_id != expected["id"] or project[0] != expected["project"]
+                or lock != expected["lock"] or wp.get("subject") != expected["subject"]
+                or wp["_links"].get("status") != expected["status"]
+                or [wp.get("startDate"), wp.get("dueDate")] != expected["dates"]):
+            raise helper_envelope.OpenProjectWriteGuard("Acceptance work package changed.")
 
 
 def replan_binary():
@@ -1671,6 +1682,13 @@ def command_wp_inspect(args):
         print_json(envelope("openproject work-package inspect", "skipped", warnings=[diagnostic("token_env_not_set", f"{token_env} is not set", "warning", "env", token_env)], counts={"work_packages": 0}))
     wp = live_work_package(wp_id)
     row = task_candidate_from_wp(wp, binding_maps()[2])
+    if os.environ.get("REPLAN_INTERNAL_ACCEPT_INSPECT"):
+        project = checked_project()
+        check_target(wp, wp_id, project)
+        op.check_status(wp, row["source_status"], op.write_status_catalog(client))
+        op.check_dates(wp)
+        row["expectation"] = {"project": project[0], "id": wp_id, "lock": wp["lockVersion"], "subject": wp.get("subject"),
+                              "status": wp["_links"]["status"], "dates": [wp["startDate"], wp["dueDate"]]}
     row["task_id"] = task_id or row.get("task_id", "")
     row["user_authored"] = {"subject": wp.get("subject", ""), "description_raw": ((wp.get("description") or {}).get("raw", ""))}
     row.pop("description", None)
@@ -1738,6 +1756,9 @@ def update_action(args, kind):
     current = fixture_work_package(wp_id) if from_file else live_work_package(wp_id)
     if not current:
         print_json(envelope(command, mode, ok=False, errors=[diagnostic("missing_live_work_package", f"work package {wp_id} was not found", "error", "openproject_work_package", wp_id)]), 2)
+    if not from_file:
+        project = checked_project()
+        check_target(current, wp_id, project)
     candidate = task_candidate_from_wp(current, binding_maps()[2]) if "subject" in current else current
     action = {
         "work_package_id": wp_id,
@@ -1755,13 +1776,17 @@ def update_action(args, kind):
         except ValueError as exc:
             action.update({"action": "update_openproject_status", "from_status": candidate.get("source_status", ""), "to_status": args.status, "to_status_href": "", "blocked": True})
             print_json(envelope(command, mode, ok=False, actions=[action], counts={"planned_actions": 0, "blocked_actions": 1}, errors=[diagnostic("invalid_status", str(exc), "error", "openproject_status", args.status)]), 2)
-        status_hrefs = status_href_by_name()
+        status_hrefs = status_href_by_name() if from_file else op.write_status_catalog(client)
+        if not from_file:
+            op.check_status(current, candidate["source_status"], status_hrefs)
         status_href = status_hrefs.get(openproject_status, "")
         action.update({"action": "update_openproject_status", "from_status": candidate.get("source_status", ""), "to_status": openproject_status, "to_status_href": status_href})
         if not status_href:
             blocked.append(diagnostic("openproject_status_missing", f"OpenProject status {openproject_status!r} was not found", "error", "openproject_status", openproject_status))
         payload = {"_links": {"status": {"href": status_href}}}
     elif kind == "update-dates":
+        if not from_file:
+            op.check_dates(current)
         action.update({"action": "update_openproject_dates", "from_start_date": candidate.get("start_date", ""), "to_start_date": args.start_date or candidate.get("start_date", ""), "from_due_date": candidate.get("due_date", ""), "to_due_date": args.due_date or candidate.get("due_date", "")})
         working_by_day, working_day_warnings = openproject_working_days.load(client)
         warnings.extend(working_day_warnings)
@@ -1787,7 +1812,7 @@ def update_action(args, kind):
             action["to_priority_href"] = args.priority_href
         if args.version or args.clear_version:
             selected_version = resolve_version_argument(
-                args.version, command=f"openproject work-package {kind}",
+                args.version, project=None if from_file else {"id": project[0]}, command=command,
             )
             links["version"] = {
                 "href": version_href(selected_version) if selected_version else None,
@@ -1820,6 +1845,7 @@ def update_action(args, kind):
         action["blocked"] = True
         print_json(envelope(command, mode, ok=False, actions=[action], counts={"planned_actions": 0, "blocked_actions": 1}, warnings=warnings, errors=blocked), 2)
 
+    requested = payload
     payload, unchanged_fields = differing_work_package_payload(current, payload)
     action["unchanged_fields"] = unchanged_fields
     if not payload:
@@ -1839,7 +1865,7 @@ def update_action(args, kind):
     if mode != "apply":
         print_json(envelope(command, "dry_run", actions=[action], counts={"planned_actions": 1, "blocked_actions": 0}, warnings=warnings, extra={"dry_run": True, "apply_required": True, "suggested_next_actions": ["Review the planned action and rerun with REPLAN_APPLY=1 to apply."]}))
     try:
-        updated = patch_work_package(wp_id, payload)
+        updated = op.patch_checked_work_package(client, wp_id, project, current["lockVersion"], payload)
     except RuntimeError as exc:
         if kind == "update-metadata" and (args.parent or args.clear_parent) and parent_permission_error(exc):
             message = (
@@ -1857,11 +1883,17 @@ def update_action(args, kind):
         raise
     action["dry_run"] = False
     action["apply_required"] = False
-    mismatches = work_package_payload_mismatches(updated, payload)
+    mismatches = work_package_payload_mismatches(updated, requested)
+    if kind == "update-status" and ((updated.get("_links") or {}).get("status") or {}).get("title") != openproject_status:
+        mismatches.append("_links.status.title")
+    if os.environ.get("REPLAN_INTERNAL_ACCEPT_WP") and kind == "update-dates":
+        if updated.get("_links", {}).get("status") != current["_links"]["status"]:
+            mismatches.append("_links.status")
     action["applied"] = not mismatches
     action["updated_lock_version"] = updated.get("lockVersion")
     if mismatches:
         action["unconfirmed_fields"] = mismatches
+        action["may_have_been_applied"] = True
         print_json(envelope(
             command, "apply", ok=False,
             actions=[action], counts={"applied_actions": 0}, warnings=warnings,
@@ -1871,6 +1903,7 @@ def update_action(args, kind):
                 "error", "openproject_work_package", wp_id,
             )],
             extra={"dry_run": False, "applied": False,
+                   "operator_next_steps": ["Inspect the work package and re-preview before applying again."],
                    "verification_command": "scripts/check-openproject-drift.sh"},
         ), 2)
     print_json(envelope(command, "apply", actions=[action], counts={"applied_actions": 1}, warnings=warnings, extra={"dry_run": False, "applied": True, "verification_command": "scripts/check-openproject-drift.sh"}))
@@ -1913,6 +1946,9 @@ def command_wp_update_text(args):
     current = fixture_work_package(wp_id) if from_file else live_work_package(wp_id)
     if not current:
         print_json(envelope(command, mode, ok=False, errors=[diagnostic("missing_live_work_package", f"work package {wp_id} was not found", "error", "openproject_work_package", wp_id)]), 4)
+    if not from_file:
+        project = checked_project()
+        check_target(current, wp_id, project)
     current_lock = current.get("lockVersion")
     if args.lock_version is not None and current_lock != args.lock_version:
         message = f"work package {wp_id} lock version is {current_lock}, not checked version {args.lock_version}"
@@ -1974,22 +2010,21 @@ def command_wp_update_text(args):
 
     openproject_applied = False
     if fields:
-        body = {"lockVersion": checked_lock, **payload}
         try:
-            _, updated = client.request_json("PATCH", f"/api/v3/work_packages/{urllib.parse.quote(wp_id)}", body, expected=(200,))
+            updated = op.patch_checked_work_package(client, wp_id, project, checked_lock, payload)
         except RuntimeError as exc:
             try:
                 failure = json.loads(str(exc))
             except ValueError:
                 raise
-            if failure.get("status") == 409:
-                print_json(envelope(command, "apply", ok=False, actions=[action], counts={"applied_actions": 0, "blocked_actions": 1}, warnings=warnings, errors=[diagnostic("openproject_work_package_changed", f"work package {wp_id} changed after lock version {checked_lock} was checked", "error", "openproject_work_package", wp_id)], extra={"checked_lock_version": checked_lock}), 2)
+            if failure.get("status") == 409 and not failure.get("outcome_unknown"):
+                print_json(envelope(command, "apply", ok=False, actions=[action], counts={"applied_actions": 0, "blocked_actions": 1}, warnings=warnings, errors=[diagnostic("openproject_work_package_changed", f"work package {wp_id} changed after lock version {checked_lock} was checked", "error", "openproject_work_package", wp_id)], extra={"checked_lock_version": checked_lock, "operator_next_steps": ["Re-preview before applying again."]}), 2)
             raise
         mismatches = work_package_payload_mismatches(updated, payload)
         if mismatches:
             action.update({
                 "dry_run": False, "apply_required": False,
-                "openproject_applied": False,
+                "openproject_applied": False, "may_have_been_applied": True,
                 "unconfirmed_fields": mismatches,
                 "updated_lock_version": updated.get("lockVersion"),
             })
@@ -2001,7 +2036,8 @@ def command_wp_update_text(args):
                     "OpenProject did not return all requested work-package fields.",
                     "error", "openproject_work_package", wp_id,
                 )],
-                extra={"dry_run": False, "applied": False},
+                extra={"dry_run": False, "applied": False,
+                       "operator_next_steps": ["Inspect the work package and re-preview before applying again."]},
             ), 2)
         openproject_applied = True
         action.update({"openproject_applied": True, "updated_lock_version": updated.get("lockVersion")})
@@ -2074,10 +2110,12 @@ def command_wp_replan_links(args):
         targets = [(task_id, wp_id) for task_id, wp_id in targets if task_id == args.task]
         if not targets:
             raise ValueError(f"missing private binding for RePlan task {args.task}")
+    project = checked_project()
     schema_cache = {}
     actions, blocked, unchanged = [], [], 0
     for task_id, wp_id in targets:
         wp = live_work_package(wp_id)
+        check_target(wp, wp_id, project)
         key = link_field_key(wp, schema_cache)
         expected = replan_link(wp_id)
         if not key:
@@ -2095,13 +2133,24 @@ def command_wp_replan_links(args):
                             extra={"dry_run": mode != "apply", "field_name": REPLAN_LINK_FIELD_NAME,
                                    "suggested_next_actions": ["Review the planned links and rerun with REPLAN_APPLY=1 to write them."] if actions else []}),
                    2 if blocked else 0)
-    applied = 0
+    progress = helper_envelope.PartialApply()
     for action in actions:
-        body = {"lockVersion": action.pop("lock_version"), action["field"]: action["to"]}
-        _, updated = client.request_json("PATCH", f"/api/v3/work_packages/{urllib.parse.quote(action['work_package_id'])}", body, expected=(200,))
-        action["dry_run"] = False
-        action["applied"] = as_text(updated.get(action["field"])) == action["to"]
-        applied += 1 if action["applied"] else 0
+        progress.attempting(action)
+        progress.writing()
+        try:
+            updated = op.patch_checked_work_package(
+                client, action["work_package_id"], project, action["lock_version"],
+                {action["field"]: action["to"]},
+            )
+            if updated.get(action["field"]) != action["to"]:
+                raise op.unconfirmed_patch(action["work_package_id"], "link not saved")
+        except RuntimeError as exc:
+            entry, code, extra = progress.failure(exc, "openproject_toolkit_error")
+            extra["operator_next_steps"] = ["Inspect the failed link and re-preview before applying again."]
+            print_json(envelope(command, mode, ok=False, errors=[entry], extra=extra), code)
+        action.update(dry_run=False, applied=True)
+        progress.applied(action)
+    applied = len(progress.applied_so_far)
     counts["applied_actions"] = applied
     print_json(envelope(command, "apply", ok=not blocked and applied == len(actions), actions=actions, counts=counts, errors=blocked,
                         extra={"dry_run": False, "field_name": REPLAN_LINK_FIELD_NAME, "verification_command": "REPLAN_APPLY= scripts/openproject-work-package-toolkit.sh work-package replan-links"}),
@@ -2641,6 +2690,9 @@ except MixedProjectSettingsError as exc:
         str(exc), helper_envelope.EXIT["usage"],
         extra={"settings": list(exc.settings)},
     )
+except helper_envelope.OpenProjectWriteGuard as exc:
+    entry, code = helper_envelope.error_from_exception(exc, "openproject_toolkit_error")
+    print_json(envelope("openproject work-package toolkit", mode, ok=False, errors=[entry]), code)
 except ValueError as exc:
     print_json(envelope("openproject work-package toolkit", mode, ok=False, errors=[diagnostic("invalid_arguments", str(exc))]), 8)
 except RuntimeError as exc:
@@ -2663,6 +2715,8 @@ except RuntimeError as exc:
         extra = {"operator_next_steps": ["Check whether the work package exists before running create again."]}
     if entry.get("outcome_unknown") and entry.get("method") == "POST" and entry.get("path") == "/api/v3/versions":
         extra = {"operator_next_steps": ["Run version list before retrying version create."]}
+    if entry.get("method") == "PATCH" and entry.get("status") == 409:
+        extra = {"operator_next_steps": ["Work package changed. Re-preview before applying again."]}
     if entry.get("outcome_unknown") and entry.get("method") == "PATCH":
         extra = {"operator_next_steps": [
             "Inspect the work package status, dates, fields, links, and latest activity before running the command again."

@@ -413,6 +413,32 @@ the reviewed flow in each direction.
 
 ## Date and status direction
 
+Each invocation plans again. **There is no global preview token.** A separate
+apply can see changes made since the dry run. Review a new preview whenever
+the inputs may have changed. For `update-text`, pass the preview's
+`--lock-version` to carry that check across invocations.
+
+Within a run, toolkit work-package updates and date and status pushes check
+the package id and owning project. A configured project identifier resolves
+through OpenProject to a numeric id. Missing or conflicting ownership blocks
+the update. The helpers use the checked package's `lockVersion` for the PATCH
+and check the returned identity, advanced version and requested fields.
+Status forms use that same checked version. The batch helpers compare the
+live dates or status with the import. A date push stops if a pending package
+changes after its initial check, even if an earlier update may have triggered
+automatic rescheduling.
+
+The toolkit, `accept-task` preflight and both batches report
+`openproject_write_guard_failed` when they cannot verify the target or
+the expected state before a write. Review the
+binding, owning project and live fields, then run a fresh preview. Exit 11
+means the check stopped the run before any writes. Exit 7 means earlier
+writes were confirmed. Inspect `applied_so_far` and `failed_step`.
+
+On HTTP 409, stop and re-preview. A timeout or an unexpected saved response
+can leave the failed step marked `may_have_been_applied`. Check that package
+and its activity before retrying. Earlier confirmed writes remain in place.
+
 RePlan drafts `planned_start` and `planned_finish`, because it sees capacity
 and load. They reach OpenProject `startDate` and `dueDate` only through
 `scripts/push-openproject-date-drift.sh` or toolkit `work-package update-dates`.
@@ -465,9 +491,15 @@ could not be read; it does not change the otherwise computed drift status.
 For the former, review `push-openproject-date-drift.sh`; for the latter, use
 `openproject-work-package-toolkit.sh work-package update-dates` with the task's
 current RePlan dates.
-`openproject_stored_other_dates` means the date-push response stored a value
-different from the one sent; `stored_date_differences` says whether the sent
-date was a weekend or was reported non-working by OpenProject. Date writers
+
+If the date push PATCH immediately returns different dates, the helper
+leaves that step unconfirmed. Compare `sent` and `stored` under
+`failed_step.stored_date_differences` and check the package before retrying.
+If the PATCH confirmed the dates but the final read found a change,
+`openproject_stored_other_dates` points to the top-level
+`stored_date_differences`. The confirmed receipt stays in `applied_so_far`.
+In both cases, `likely_reason` indicates whether the sent date was a weekend
+or was reported non-working by OpenProject. Date writers
 read `/api/v3/days/week` once per run. When a sent start or due date is on an
 instance non-working weekday, they include `ignoreNonWorkingDays: true` in the
 same create or PATCH and report `set_ignore_non_working_days` with the date and
@@ -518,9 +550,9 @@ the mapped progression `not_started`, `ready`, `in_progress`, `review_ready`,
 `accepted`. The canonical destination names and alias folding come from the
 shipped status map. It
 never walks backward or through `blocked`/On hold or `cancelled`/Rejected; those
-updates remain direct. Each apply step rereads the work-package form for the
-persisted status, uses that response's current lock version, verifies the
-PATCH response, and then checks the next step. A stopped walk reports
+updates remain direct. Each later step requires the status and lock version
+confirmed by the previous PATCH before checking the workflow form again.
+When the workflow offers no next transition, the helper reports
 `openproject_status_path_not_found`, the path already applied, the current
 status and the currently allowed hrefs.
 
@@ -1008,6 +1040,13 @@ replan actual add-consumption --project "$REPLAN_PROJECT" \
 ```
 
 ## Accept a completed task
+
+Before writing local acceptance records, apply checks the bound work package,
+its project and its subject against the task, even when dates and status
+already match. A subject mismatch returns `stale_openproject_binding`
+with exit 11. Resolve stale bindings or title drift first. An intervening
+change can still stop a later OpenProject step after local writes. Inspect
+the partial result and re-preview before resuming.
 
 `scripts/accept-task.sh` is the composite acceptance surface for one task. It
 prints the ordered plan by default. With `REPLAN_APPLY=1`, it records the

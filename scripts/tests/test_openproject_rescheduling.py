@@ -1024,7 +1024,7 @@ class ReschedulingReportTest(unittest.TestCase):
         raw_rows = [raw(91, 2, 1), raw(92, 3, 1), raw(93, 4, 5, "includes")]
         raw_rows[1]["_links"]["from"]["href"] = "https://op.example.test/api/v3/work_packages/3"
         invalid_json = False
-        initial = {"id": 1, "lockVersion": 2, "startDate": "2026-10-20", "dueDate": "2026-10-20"}
+        initial = {"id": 1, "lockVersion": 2, "_links": {"project": {"href": "/api/v3/projects/9"}}, "startDate": "2026-10-20", "dueDate": "2026-10-20"}
         work_package = initial.copy()
 
         class OpenProject(http.server.BaseHTTPRequestHandler):
@@ -1034,6 +1034,8 @@ class ReschedulingReportTest(unittest.TestCase):
                 self.wfile.write(json.dumps(body).encode())
 
             def do_GET(self):
+                if self.path == "/api/v3/projects/test-project":
+                    return self.reply({"id": 9, "identifier": "test-project"})
                 if self.path == "/api/v3/days/week":
                     self.reply(working_week())
                 elif self.path.startswith("/api/v3/relations?"):
@@ -1151,6 +1153,7 @@ class ReschedulingReportTest(unittest.TestCase):
             code, out = self.date_push(tmp, tasks, live, OpenProject, dep_candidates=[relates])
             self.assertEqual(code, 11, out)
             self.assertEqual(out["apply_blocked_reason"], "stale_live_dates")
+            self.assertEqual(out["error_codes"], ["openproject_write_guard_failed"])
             self.assertIn("extra_informational_relates", out["warning_codes"])
             self.assertEqual(patches, [])
             work_package.update(initial)
@@ -1238,7 +1241,13 @@ class ReschedulingReportTest(unittest.TestCase):
             self.assertEqual(code, 11, out)
             self.assertEqual(patches, [])
 
-    def test_date_push_reports_sunday_stored_as_monday(self):
+    def test_date_push_reports_sunday_changed_in_patch_response(self):
+        self.check_sunday_reschedule(in_response=True)
+
+    def test_date_push_reports_sunday_changed_after_confirmed_patch(self):
+        self.check_sunday_reschedule(in_response=False)
+
+    def check_sunday_reschedule(self, *, in_response):
         state = {"patched": False, "payload": {}}
 
         class OpenProject(http.server.BaseHTTPRequestHandler):
@@ -1251,16 +1260,24 @@ class ReschedulingReportTest(unittest.TestCase):
                 self.wfile.write(data)
 
             def do_GET(self):
+                if self.path == "/api/v3/projects/test-project":
+                    return self.reply({"id": 9, "identifier": "test-project"})
                 if self.path == "/api/v3/days/week":
                     self.reply(working_week())
                     return
                 value = "2026-10-26" if state["patched"] else "2026-10-23"
-                self.reply({"id": 1, "lockVersion": 2, "startDate": value, "dueDate": value})
+                self.reply({"id": 1, "lockVersion": 4 if state["patched"] else 2,
+                            "_links": {"project": {"href": "/api/v3/projects/9"}},
+                            "startDate": value, "dueDate": value})
 
             def do_PATCH(self):
                 state["payload"] = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
                 state["patched"] = True
-                self.reply({"id": 1, "lockVersion": 3, "startDate": "2026-10-26", "dueDate": "2026-10-26", "scheduleManually": True})
+                saved = {"id": 1, "_links": {"project": {"href": "/api/v3/projects/9"}},
+                         **state["payload"], "lockVersion": 3}
+                if in_response:
+                    saved.update(startDate="2026-10-26", dueDate="2026-10-26")
+                self.reply(saved)
 
             def log_message(self, *_args):
                 pass
@@ -1270,13 +1287,28 @@ class ReschedulingReportTest(unittest.TestCase):
             live = [{"source_id": "1", "title": "A", "source_status": "In progress", "mapped_status": "in_progress", "start_date": "2026-10-23", "due_date": "2026-10-23"}]
             code, out = self.date_push(tmp, [task], live, OpenProject)
 
-        self.assertEqual(code, 0, out)
-        self.assertEqual(out["warning_codes"], ["openproject_stored_other_dates"])
+        self.assertEqual(code, 6 if in_response else 7, out)
+        self.assertFalse(out["ok"])
         self.assertIs(state["payload"]["ignoreNonWorkingDays"], True)
+        evidence = out["failed_step"] if in_response else out
+        self.assertEqual([(d["field"], d["sent"], d["stored"], d["likely_reason"])
+                          for d in evidence["stored_date_differences"]], [
+            ("startDate", "2026-10-25", "2026-10-26", "non_working_day"),
+            ("dueDate", "2026-10-25", "2026-10-26", "non_working_day"),
+        ])
+        if in_response:
+            self.assertEqual(out["error_codes"], ["openproject_unexpected_status"])
+            self.assertNotIn("stored_date_differences", out)
+            self.assertFalse(out.get("applied_actions"))
+            self.assertTrue(out["failed_step"]["may_have_been_applied"])
+            self.assertEqual(out["failed_step"]["unconfirmed_fields"], ["startDate", "dueDate"])
+            self.assertNotIn("applied_so_far", out)
+            return
+        self.assertEqual(out["warning_codes"], ["openproject_stored_other_dates"])
+        self.assertNotIn("failed_step", out)
+        self.assertEqual(out["applied_so_far"][0]["updated_openproject_start_date"], "2026-10-25")
         self.assertTrue(out["applied_actions"][0]["set_ignore_non_working_days"])
         self.assertIn("Sunday", out["applied_actions"][0]["ignore_non_working_days_reason"])
-        self.assertEqual(len(out["stored_date_differences"]), 2)
-        self.assertEqual({item["likely_reason"] for item in out["stored_date_differences"]}, {"non_working_day"})
         self.assertNotIn("rescheduled_work_packages", out)
 
     def test_date_push_reports_a_moved_successor(self):
@@ -1292,6 +1324,8 @@ class ReschedulingReportTest(unittest.TestCase):
                 self.wfile.write(data)
 
             def do_GET(self):
+                if self.path == "/api/v3/projects/test-project":
+                    return self.reply({"id": 9, "identifier": "test-project"})
                 if self.path == "/api/v3/days/week":
                     self.reply(working_week())
                     return
@@ -1300,12 +1334,13 @@ class ReschedulingReportTest(unittest.TestCase):
                     dates = ("2026-10-20", "2026-10-20") if not state["patched"] else ("2026-10-21", "2026-10-22")
                 else:
                     dates = ("2026-10-23", "2026-10-24") if not state["patched"] else ("2026-10-24", "2026-10-25")
-                self.reply({"id": int(wp_id), "lockVersion": 2, "startDate": dates[0], "dueDate": dates[1]})
+                self.reply({"id": int(wp_id), "lockVersion": 3 if state["patched"] else 2,
+                            "_links": {"project": {"href": "/api/v3/projects/9"}}, "startDate": dates[0], "dueDate": dates[1]})
 
             def do_PATCH(self):
                 self.rfile.read(int(self.headers.get("Content-Length") or 0))
                 state["patched"] = True
-                self.reply({"id": 1, "lockVersion": 3, "startDate": "2026-10-21", "dueDate": "2026-10-22", "scheduleManually": True})
+                self.reply({"id": 1, "lockVersion": 3, "_links": {"project": {"href": "/api/v3/projects/9"}}, "startDate": "2026-10-21", "dueDate": "2026-10-22", "scheduleManually": True})
 
             def log_message(self, *_args):
                 pass
@@ -1342,16 +1377,19 @@ class ReschedulingReportTest(unittest.TestCase):
                 self.wfile.write(data)
 
             def do_GET(self):
+                if self.path == "/api/v3/projects/test-project":
+                    return self.reply({"id": 9, "identifier": "test-project"})
                 if self.path == "/api/v3/days/week":
                     self.reply(working_week())
                     return
                 dates = ("2026-10-21", "2026-10-22") if state["patched"] else ("2026-10-20", "2026-10-20")
-                self.reply({"id": 1, "lockVersion": 2, "startDate": dates[0], "dueDate": dates[1]})
+                self.reply({"id": 1, "lockVersion": 3 if state["patched"] else 2,
+                            "_links": {"project": {"href": "/api/v3/projects/9"}}, "startDate": dates[0], "dueDate": dates[1]})
 
             def do_PATCH(self):
                 self.rfile.read(int(self.headers.get("Content-Length") or 0))
                 state["patched"] = True
-                self.reply({"id": 1, "lockVersion": 3, "startDate": "2026-10-21", "dueDate": "2026-10-22", "scheduleManually": True})
+                self.reply({"id": 1, "lockVersion": 3, "_links": {"project": {"href": "/api/v3/projects/9"}}, "startDate": "2026-10-21", "dueDate": "2026-10-22", "scheduleManually": True})
 
             def log_message(self, *_args):
                 pass

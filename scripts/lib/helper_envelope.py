@@ -65,6 +65,13 @@ EXTERNAL_CODES = {
 }
 
 
+class OpenProjectWriteGuard(ValueError):
+    """The live target or binding cannot be verified for this write."""
+
+    code = "openproject_write_guard_failed"
+    guidance = "Review the binding, owning project and current work package. Re-preview before applying again."
+
+
 def diagnostic(code, message, severity="error", kind="", target_id=""):
     out = {"code": code, "message": message or code, "severity": severity}
     if kind or target_id:
@@ -116,6 +123,8 @@ def normalize(data, default_mode="read_only"):
     out["errors"] = errors
     out["warning_codes"] = sorted({w["code"] for w in warnings})
     out["error_codes"] = sorted({e["code"] for e in errors})
+    if OpenProjectWriteGuard.code in out["error_codes"]:
+        out.setdefault("operator_next_steps", [OpenProjectWriteGuard.guidance])
     return out
 
 
@@ -202,7 +211,9 @@ class PartialApply:
 def error_from_exception(exc, fallback_code):
     """The diagnostic and exit code of an exception. OpenProject request
     failures (openproject_http) carry a JSON payload with their own code and
-    are external errors; anything else is the helper's own failure."""
+    are external errors. Write guards require operator review."""
+    if isinstance(exc, OpenProjectWriteGuard):
+        return diagnostic(exc.code, str(exc)), EXIT["attention"]
     try:
         payload = json.loads(str(exc))
     except ValueError:
@@ -227,7 +238,7 @@ def guard(
 ):
     """Turn an exception nothing else caught into the envelope, so a helper
     never answers with a traceback. An OpenProject request failure exits 6,
-    anything else 10, the internal error code of docs/spec/cli.md. Call it
+    a write guard exits 11 and an internal error exits 10. Call it
     once, before the helper's work; set ``guard.mode`` when the mode is known
     later."""
     guard.mode = mode
@@ -247,7 +258,7 @@ def guard(
             code = EXIT["internal"]
             entry["message"] = f"{exc_type.__name__}: {exc}"
         out = {"ok": False, "command": command, "mode": guard.mode, "errors": [entry], **partial_extra}
-        if partial_extra and partial_next_steps:
+        if partial_extra and partial_next_steps and not isinstance(exc, OpenProjectWriteGuard):
             out["operator_next_steps"] = list(partial_next_steps)
         if unknown_patch_next_step and entry.get("outcome_unknown") and entry.get("method") == "PATCH":
             out.setdefault("operator_next_steps", []).insert(0, unknown_patch_next_step)

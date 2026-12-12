@@ -25,6 +25,7 @@ class ToolkitUpdateNoOpTest(unittest.TestCase):
                 "ignoreNonWorkingDays": False,
                 "estimatedTime": "PT1H30M",
                 "_links": {
+                    "project": {"href": "/api/v3/projects/9"},
                     "status": {"href": "/api/v3/statuses/3", "title": "In progress"},
                     "priority": {"href": "/api/v3/priorities/1", "title": "Normal"},
                     "version": {"href": "/api/v3/versions/11", "title": "Stage"},
@@ -55,11 +56,16 @@ class ToolkitUpdateNoOpTest(unittest.TestCase):
             def do_GET(self):
                 if self.path == "/api/v3/work_packages/1":
                     self.reply(state["work_package"])
+                    if state.get("race"):
+                        state["work_package"]["lockVersion"] += 1
                     return
                 if self.path == "/api/v3/statuses":
                     self.reply({"_embedded": {"elements": [{
                         "name": "In progress",
                         "_links": {"self": {"href": "/api/v3/statuses/3"}},
+                    }, {
+                        "name": "Developed",
+                        "_links": {"self": {"href": "/api/v3/statuses/5"}},
                     }]}})
                     return
                 if self.path == "/api/v3/days/week":
@@ -69,7 +75,7 @@ class ToolkitUpdateNoOpTest(unittest.TestCase):
                     ]}})
                     return
                 if self.path == "/api/v3/projects/demo":
-                    self.reply({"id": 9, "identifier": "demo"})
+                    self.reply(state.get("project", {"id": 9, "identifier": "demo"}))
                     return
                 if self.path.startswith("/api/v3/projects/9/versions"):
                     self.reply({"total": 1, "pageSize": 100, "offset": 1, "_embedded": {"elements": [{
@@ -82,7 +88,8 @@ class ToolkitUpdateNoOpTest(unittest.TestCase):
             def do_POST(self):
                 if self.path == "/api/v3/work_packages/1/form":
                     state["forms"] += 1
-                    allowed = [{"href": "/api/v3/statuses/3"}] if state["allow_status"] else []
+                    state["form_lock"] = self.body()["lockVersion"]
+                    allowed = [{"href": "/api/v3/statuses/5"}] if state["allow_status"] else []
                     self.reply({"_embedded": {"schema": {"status": {"_links": {"allowedValues": allowed}}}}})
                     return
                 self.reply({}, 404)
@@ -90,6 +97,8 @@ class ToolkitUpdateNoOpTest(unittest.TestCase):
             def do_PATCH(self):
                 payload = self.body()
                 state["patches"].append(payload)
+                if payload["lockVersion"] != state["work_package"]["lockVersion"]:
+                    return self.reply({"message": "stale lock"}, 409)
                 for field, value in payload.items():
                     if field == "_links":
                         for name, link in value.items():
@@ -100,7 +109,7 @@ class ToolkitUpdateNoOpTest(unittest.TestCase):
                     elif field != "lockVersion":
                         state["work_package"][field] = value
                 state["work_package"]["lockVersion"] += 1
-                self.reply(state["work_package"])
+                self.reply({**state["work_package"], **state.get("saved", {})})
 
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -116,7 +125,7 @@ class ToolkitUpdateNoOpTest(unittest.TestCase):
             PYTHONPATH=LIB,
             REPLAN_PROJECT="",
             REPLAN_OPENPROJECT_BASE_URL=base_url,
-            REPLAN_OPENPROJECT_PROJECT_ID="demo",
+            REPLAN_OPENPROJECT_PROJECT_ID=state.get("configured", "demo"),
             REPLAN_OPENPROJECT_TOKEN_ENV="TEST_TOKEN",
             TEST_TOKEN="" if fixture else "test-token",
             REPLAN_OPENPROJECT_FROM_FILE=fixture,
@@ -156,6 +165,95 @@ class ToolkitUpdateNoOpTest(unittest.TestCase):
                     self.assertIn(unchanged, out["actions"][0]["unchanged_fields"])
                     self.assertEqual(state["patches"], [])
                     self.assertEqual(state["forms"], 0)
+
+    def test_point_changes_use_only_the_checked_lock(self):
+        for command in (["update-metadata", "--estimated-hours", "3"],
+                        ["update-dates", "--start-date", "2026-11-15"],
+                        ["update-status", "--status", "review_ready"],
+                        ["update-text", "--description", "Changed"]):
+            with self.subTest(command=command):
+                state = self.state()
+                state["race"] = True
+                state["allow_status"] = True
+                proc, out, _ = self.run_toolkit(
+                    ["work-package", *command, "--work-package", "1"], state=state, apply=True)
+                self.assertNotEqual(proc.returncode, 0, out)
+                self.assertEqual([body["lockVersion"] for body in state["patches"]], [3])
+                if command[0] == "update-status":
+                    self.assertEqual(state["form_lock"], 3)
+
+    def test_project_lookup_must_identify_the_configured_project(self):
+        for project in ({"id": 9}, {"id": 9, "identifier": "other"},
+                        {"identifier": "demo"}, {"id": True, "identifier": "demo"},
+                        {"id": 9, "identifier": "demo", "_links": {"self": {"href": "/api/v3/projects/10"}}}):
+            with self.subTest(project=project):
+                state = self.state()
+                state["project"] = project
+                proc, out, _ = self.run_toolkit([
+                    "work-package", "update-text", "--work-package", "1", "--description", "Changed",
+                ], state=state, apply=True)
+                self.assertEqual(proc.returncode, 11, out)
+                self.assertEqual(out["error_codes"], ["openproject_write_guard_failed"])
+                self.assertEqual(state["patches"], [])
+
+    def test_patch_receipt_must_confirm_identity_owner_and_advanced_lock(self):
+        for saved in ({"id": 2}, {"lockVersion": 3}, {"_links": {}},
+                      {"_links": {"project": {"href": "/api/v3/projects/10"}}}):
+            with self.subTest(saved=saved):
+                state = self.state()
+                state["saved"] = saved
+                proc, out, _ = self.run_toolkit([
+                    "work-package", "update-metadata", "--work-package", "1", "--estimated-hours", "3",
+                ], state=state, apply=True)
+                self.assertEqual(proc.returncode, 6, out)
+                self.assertTrue(out["errors"][0]["outcome_unknown"])
+                self.assertEqual(len(state["patches"]), 1)
+
+    def test_owner_and_identity_are_checked_before_no_op_or_write(self):
+        for configured in ("demo", "9"):
+            for problem in ("moved", "missing", "conflict", "wrong_id", "missing_lock", "valid"):
+                with self.subTest(configured=configured, problem=problem):
+                    state = self.state()
+                    state["configured"] = configured
+                    wp = state["work_package"]
+                    if problem == "moved":
+                        wp["_links"]["project"]["href"] = "/api/v3/projects/10"
+                    elif problem == "missing":
+                        del wp["_links"]["project"]
+                    elif problem == "conflict":
+                        wp["_embedded"] = {"project": {"id": 10}}
+                    elif problem == "wrong_id":
+                        wp["id"] = 2
+                    elif problem == "missing_lock":
+                        del wp["lockVersion"]
+                    proc, out, _ = self.run_toolkit([
+                        "work-package", "update-status", "--work-package", "1", "--status", "In progress",
+                    ], state=state, apply=True)
+                    self.assertEqual(proc.returncode, 0 if problem == "valid" else 11, out)
+                    if problem != "valid":
+                        self.assertEqual(out["error_codes"], ["openproject_write_guard_failed"])
+                        self.assertIn("Re-preview", " ".join(out["operator_next_steps"]))
+                    self.assertEqual((state["forms"], state["patches"]), (0, []))
+
+    def test_invalid_configured_project_number_remains_usage_error(self):
+        state = self.state()
+        state["configured"] = "0"
+        proc, out, _ = self.run_toolkit([
+            "work-package", "update-dates", "--work-package", "1", "--due-date", "2026-11-18",
+        ], state=state, apply=True)
+        self.assertEqual(proc.returncode, 8, out)
+        self.assertEqual(out["error_codes"], ["invalid_arguments"])
+        self.assertEqual(state["patches"], [])
+
+    def test_date_update_refuses_moved_package(self):
+        state = self.state()
+        state["work_package"]["_links"]["project"]["href"] = "/api/v3/projects/10"
+        proc, out, _ = self.run_toolkit([
+            "work-package", "update-dates", "--work-package", "1", "--due-date", "2026-11-18",
+        ], state=state, apply=True)
+        self.assertEqual(proc.returncode, 11, out)
+        self.assertEqual(out["error_codes"], ["openproject_write_guard_failed"])
+        self.assertEqual(state["patches"], [])
 
     def test_same_status_skips_a_workflow_without_self_transition(self):
         state = self.state()

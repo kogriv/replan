@@ -10,6 +10,7 @@ from openproject_http import OpenProjectClient, Settings, openproject_collect_pa
 import helper_envelope
 import import_candidates
 import openproject_bindings
+import openproject_http as op
 import openproject_rescheduling
 import openproject_working_days
 
@@ -33,7 +34,7 @@ helper_envelope.guard(
     unknown_patch_next_step="Inspect the work package dates before running the push again.",
     partial_apply=partial_apply,
     partial_next_steps=(
-        "Run this helper again as a dry run; it recomputes date drift, so already-applied work packages are no longer planned.",
+        "Re-preview with a dry run before applying again. Inspect any unconfirmed work package first.",
     ),
 )
 fixture_mode = bool(os.environ.get("REPLAN_OPENPROJECT_IMPORT_JSON", ""))
@@ -60,13 +61,26 @@ def get_work_package(work_package_id):
     _, wp = client.request_json("GET", f"/api/v3/work_packages/{work_package_id}", expected=(200,))
     return wp
 
-def update_work_package_dates(wp, start_date, due_date, working_by_day, action):
+def update_work_package_dates(wp, project, start_date, due_date, working_by_day, action):
     payload = openproject_working_days.manual_schedule_payload(
         wp.get("lockVersion"), start_date, due_date, action, working_by_day,
     )
     work_package_id = as_text(wp.get("id"))
     partial_apply.writing()
-    _, updated = client.request_json("PATCH", f"/api/v3/work_packages/{work_package_id}", payload, expected=(200,))
+    updated = op.patch_checked_work_package(client, work_package_id, project, wp["lockVersion"], payload)
+    try:
+        changes = {key: value for key, value in payload.items() if key != "lockVersion"}
+        mismatches = op.work_package_payload_mismatches(updated, changes)
+        if mismatches:
+            partial_apply.failed_step["unconfirmed_fields"] = mismatches
+            if "startDate" in mismatches or "dueDate" in mismatches:
+                failed = partial_apply.failed_step
+                failed["updated_openproject_start_date"] = as_text(updated.get("startDate"))
+                failed["updated_openproject_due_date"] = as_text(updated.get("dueDate"))
+                failed["stored_date_differences"] = openproject_rescheduling.stored_date_differences(client, [failed])
+            raise ValueError(f"Unconfirmed fields {mismatches}")
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise op.unconfirmed_patch(work_package_id, exc) from exc
     return updated
 
 def dependency_key(dep):
@@ -627,6 +641,12 @@ if mode == "apply":
     elif blocking_review:
         apply_blocked_reason = "review_actions_present"
     elif planned:
+        if data.get("ok") is not True or errors:
+            raise helper_envelope.OpenProjectWriteGuard("Invalid date import.")
+        if any((item["task_id"], item["work_package_id"]) not in verified_endpoints for item in planned):
+            raise helper_envelope.OpenProjectWriteGuard("Ambiguous date push work package identity.")
+        project = op.write_project(client, openproject_project_id)
+        openproject_bindings.check_write_bindings(openproject_bindings.root(bindings_doc), project)
         binding_relations = []
         expected_dependency_ids = {
             as_text(dep.get("id")) for dep in expected_local_deps
@@ -650,6 +670,8 @@ if mode == "apply":
         stale = []
         for action in planned:
             wp = before_dates[action["work_package_id"]]["work_package"]
+            op.check_work_package(wp, action["work_package_id"], project)
+            op.check_dates(wp)
             current_start = as_text(wp.get("startDate"))
             current_due = as_text(wp.get("dueDate"))
             if current_start != action["from_openproject_start_date"] or current_due != action["from_openproject_due_date"]:
@@ -665,9 +687,15 @@ if mode == "apply":
         else:
             for action in planned:
                 partial_apply.attempting(action)
-                wp = get_work_package(action["work_package_id"])
+                wp_id = action["work_package_id"]
+                wp = before_dates[wp_id]["work_package"]
+                latest = get_work_package(wp_id)
+                op.check_work_package(latest, wp_id, project)
+                if any(key not in latest or latest[key] != wp[key]
+                       for key in ("lockVersion", "startDate", "dueDate")):
+                    raise helper_envelope.OpenProjectWriteGuard(f"Work package {wp_id} changed during date push.")
                 updated = update_work_package_dates(
-                    wp,
+                    wp, project,
                     action["to_openproject_start_date"],
                     action["to_openproject_due_date"],
                     working_by_day,
@@ -706,9 +734,22 @@ if mode == "apply":
                 before_dates, after_dates, openproject_bindings.task_maps(bindings_doc)[1],
                 causes=causes, excluded=excluded,
             )
-            stored_differences = openproject_rescheduling.stored_date_differences(
-                client, applied
-            )
+            # A later PATCH can reschedule a confirmed predecessor or successor.
+            # Report the final read separately from each original PATCH receipt.
+            final_dates = []
+            for action in applied:
+                wp_id = action["work_package_id"]
+                if wp_id not in after_dates:
+                    continue
+                stored = after_dates[wp_id]["work_package"]
+                op.check_work_package(stored, wp_id, project)
+                op.check_dates(stored)
+                final_dates.append({
+                    **action,
+                    "updated_openproject_start_date": as_text(stored["startDate"]),
+                    "updated_openproject_due_date": as_text(stored["dueDate"]),
+                })
+            stored_differences = openproject_rescheduling.stored_date_differences(client, final_dates)
 
 date_push_status = "blocked" if blocked else ("needs_review" if review else ("planned" if planned else "aligned"))
 ok = data.get("ok") is True and not blocked
@@ -770,6 +811,10 @@ out = {
     ],
     "temp_retained": bool(keep_temp),
 }
+if apply_blocked_reason == "stale_live_dates":
+    out["errors"] = [helper_envelope.diagnostic(helper_envelope.OpenProjectWriteGuard.code, "Live dates changed.")]
+    out["counts"]["error_codes"] = 1
+    out["operator_next_steps"] = [helper_envelope.OpenProjectWriteGuard.guidance]
 if out["no_op"]:
     out["operator_next_steps"] = [
         "Dates are aligned; continue with the next planning or execution step.",
@@ -777,6 +822,9 @@ if out["no_op"]:
     ]
 extra_warnings = []
 if stored_differences:
+    out["ok"] = False
+    out["date_push_status"] = "needs_review"
+    out["applied_so_far"] = partial_apply.applied_so_far
     out["stored_date_differences"] = stored_differences
     extra_warnings.append({
         **helper_envelope.diagnostic(

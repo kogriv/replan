@@ -7,6 +7,7 @@ from contextlib import contextmanager
 
 import yaml
 
+from helper_envelope import OpenProjectWriteGuard
 from platform_compat import exclusive_file_lock
 
 
@@ -162,6 +163,29 @@ def task_maps(
         task_to_work_package[task_id] = work_package_id
         work_package_to_task[work_package_id] = task_id
     return task_to_work_package, work_package_to_task
+
+
+def check_write_bindings(root_data, project):
+    """Reject ambiguous task maps before a write can use a last-wins entry."""
+    number, identifier = project
+    metadata = root_data.get("project", {})
+    tasks, packages = set(), set()
+    for binding in root_data.get("tasks", []):
+        ref = binding.get("source_ref") or {}
+        if not _accepted_ref(ref, "work_package", True):
+            continue
+        task = binding.get("replan_task_id")
+        wp = _object_id(ref, False)
+        if not task or not wp or task in tasks or wp in packages:
+            raise OpenProjectWriteGuard("Incomplete or ambiguous OpenProject task binding")
+        tasks.add(task)
+        packages.add(wp)
+        if "project_id" in ref and str(ref["project_id"]) not in (number, identifier):
+            raise OpenProjectWriteGuard("Task binding belongs to another OpenProject project")
+    if (not isinstance(metadata, dict) or metadata.get("source", "openproject") != "openproject"
+            or metadata.get("project_href", f"/api/v3/projects/{number}") != f"/api/v3/projects/{number}"
+            or str(metadata.get("project_id", number)) not in (number, identifier)):
+        raise OpenProjectWriteGuard("Bindings belong to another OpenProject project")
 
 
 def dependency_maps(document, *, strict=True, zero_is_missing=False):

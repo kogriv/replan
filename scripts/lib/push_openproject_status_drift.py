@@ -7,6 +7,7 @@ import yaml
 from openproject_http import OpenProjectClient, Settings
 import helper_envelope
 import openproject_bindings
+import openproject_http as op
 from openproject_status_map import (
     TRACKING_TO_OPENPROJECT_STATUS,
     map_openproject_status,
@@ -57,57 +58,13 @@ def as_text(value):
         return ""
     return str(value)
 
-def status_href_by_name():
-    out = {}
-    _, first_page = client.request_json("GET", "/api/v3/statuses", expected=(200,))
-    items = list((first_page.get("_embedded") or {}).get("elements") or [])
-    total = int(first_page.get("total") or len(items))
-    page_size = int(first_page.get("pageSize") or len(items) or 100)
-    offset = int(first_page.get("offset") or 1)
-    while len(items) < total:
-        offset += 1
-        _, page = client.request_json(
-            "GET", f"/api/v3/statuses?pageSize={page_size}&offset={offset}",
-            expected=(200,),
-        )
-        batch = (page.get("_embedded") or {}).get("elements") or []
-        if not batch:
-            break
-        items.extend(batch)
-    for item in items:
-        name = item.get("name") or item.get("_links", {}).get("self", {}).get("title")
-        href = item.get("_links", {}).get("self", {}).get("href")
-        if name and href:
-            out[name] = href
-    return out
-
-def update_work_package_status(work_package_id, status_href):
+def allowed_status_state(work_package_id, project, expected, catalog, lock=None):
     _, wp = client.request_json("GET", f"/api/v3/work_packages/{work_package_id}", expected=(200,))
-    payload = {
-        "lockVersion": wp.get("lockVersion"),
-        "_links": {
-            "status": {"href": status_href},
-        },
-    }
-    partial_apply.writing()
-    _, data = client.request_json("PATCH", f"/api/v3/work_packages/{work_package_id}", payload, expected=(200,))
-    return data
-
-def allowed_status_hrefs(work_package_id):
-    _, wp = client.request_json("GET", f"/api/v3/work_packages/{work_package_id}", expected=(200,))
-    payload = {"lockVersion": wp.get("lockVersion")}
-    _, form = client.request_json(
-        "POST", f"/api/v3/work_packages/{work_package_id}/form", payload,
-        expected=(200,), idempotent=True,
-    )
-    schema = (form.get("_embedded") or {}).get("schema") or {}
-    status_schema = (schema.get("_embedded") or {}).get("status") or schema.get("status") or {}
-    links = status_schema.get("_links") or {}
-    return {item.get("href", "") for item in links.get("allowedValues") or [] if item.get("href", "")}
-
-def allowed_status_state(work_package_id):
-    _, wp = client.request_json("GET", f"/api/v3/work_packages/{work_package_id}", expected=(200,))
-    payload = {"lockVersion": wp.get("lockVersion")}
+    checked = op.check_work_package(wp, work_package_id, project)
+    op.check_status(wp, expected, catalog)
+    if lock is not None and checked != lock:
+        raise helper_envelope.OpenProjectWriteGuard("Work package changed between workflow steps.")
+    payload = {"lockVersion": checked}
     _, form = client.request_json(
         "POST", f"/api/v3/work_packages/{work_package_id}/form", payload,
         expected=(200,), idempotent=True,
@@ -118,21 +75,17 @@ def allowed_status_state(work_package_id):
     allowed = {item.get("href", "") for item in links.get("allowedValues") or [] if item.get("href", "")}
     return wp, allowed
 
-def update_forward_status(work_package_id, lock_version, status_name, status_href):
+def update_work_package_status(work_package_id, lock_version, status_name, status_href, project):
     payload = {
         "lockVersion": lock_version,
         "_links": {"status": {"href": status_href}},
     }
     partial_apply.writing()
-    _, data = client.request_json(
-        "PATCH", f"/api/v3/work_packages/{work_package_id}", payload, expected=(200,)
-    )
-    stored = data.get("_links", {}).get("status") or {}
-    if stored.get("href") != status_href and stored.get("title") != status_name:
-        raise ValueError(
-            f"OpenProject stored status {stored.get('href') or stored.get('title') or '<missing>'} "
-            f"instead of {status_href}"
-        )
+    data = op.patch_checked_work_package(client, work_package_id, project, lock_version, payload)
+    try:
+        op.check_status(data, status_name, {status_name: status_href})
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise op.unconfirmed_patch(work_package_id, exc) from exc
     return data
 
 def forward_eligible(current_status, desired_status):
@@ -190,11 +143,14 @@ def plan_forward_path(current_status, desired_status, desired_href, allowed_href
     return planned
 
 def apply_forward_path(action, task_id, wp_id, tracking_status, current_status,
-                       desired_status, desired_href, status_hrefs):
+                       desired_status, desired_href, status_hrefs, project):
     path = []
+    expected = action["from_openproject_status"]
+    lock = None
     current = current_status
     for _ in range(len(progression_statuses)):
-        wp, allowed_hrefs = allowed_status_state(wp_id)
+        partial_apply.attempting({**action, "expected_status": expected})
+        wp, allowed_hrefs = allowed_status_state(wp_id, project, expected, status_hrefs, lock)
         if desired_href in allowed_hrefs:
             next_status, next_href = desired_status, desired_href
         else:
@@ -216,9 +172,10 @@ def apply_forward_path(action, task_id, wp_id, tracking_status, current_status,
             **path_step(current, next_status, next_href),
         }
         partial_apply.attempting(attempted)
-        updated = update_forward_status(
-            wp_id, wp.get("lockVersion"), next_status, next_href
+        updated = update_work_package_status(
+            wp_id, wp["lockVersion"], next_status, next_href, project
         )
+        expected, lock = next_status, updated["lockVersion"]
         step = path_step(
             current, next_status, next_href,
             updated_lock_version=updated.get("lockVersion"),
@@ -271,16 +228,27 @@ def main():
     bindings = openproject_bindings.load(bindings_path, required=True)
     _, task_id_by_wp = openproject_bindings.task_maps(bindings)
 
-    status_hrefs = status_href_by_name()
+    candidates = result.get("task_candidates") or []
+    ids = [op.positive_resource_id(row.get("source_id")) for row in candidates]
+    if len(set(ids)) != len(ids) or len(tasks) != len(task_by_id):
+        raise helper_envelope.OpenProjectWriteGuard("Ambiguous status push inputs.")
+    if mode == "apply" and (data.get("ok") is not True or errors):
+        raise helper_envelope.OpenProjectWriteGuard("Invalid status import.")
+    project = None
+    status_hrefs = op.write_status_catalog(client)
     actions = []
     skipped = []
     in_sync = []
-    for candidate in result.get("task_candidates") or []:
+    for candidate in candidates:
         wp_id = as_text(candidate.get("source_id"))
         task_id = task_id_by_wp.get(wp_id, "")
         task = task_by_id.get(task_id)
         if not task:
             continue
+        if (candidate.get("matched_task_id") not in (None, "", task_id)
+                or candidate.get("source", "openproject") != "openproject"
+                or candidate.get("object_type", "work_package") != "work_package"):
+            raise helper_envelope.OpenProjectWriteGuard(f"Conflicting work package binding for {task_id}.")
         tracking_status = as_text(task.get("tracking_status"))
         desired_status = tracking_to_openproject_status.get(tracking_status, "")
         current_source_status = as_text(candidate.get("source_status"))
@@ -336,17 +304,20 @@ def main():
         use_forward = status_path == "forward" and forward_eligible(
             current_canonical_status, desired_status
         )
+        if project is None:
+            project = op.write_project(client, openproject_project_id)
+            openproject_bindings.check_write_bindings(openproject_bindings.root(bindings), project)
         if use_forward:
             if mode == "apply":
                 skipped_item = apply_forward_path(
                     action, task_id, wp_id, tracking_status,
-                    current_canonical_status, desired_status, status_href, status_hrefs,
+                    current_canonical_status, desired_status, status_href, status_hrefs, project,
                 )
                 if skipped_item:
                     skipped.append(skipped_item)
-                    continue
+                    break
             else:
-                _, allowed_hrefs = allowed_status_state(wp_id)
+                _, allowed_hrefs = allowed_status_state(wp_id, project, current_source_status, status_hrefs)
                 planned_path = plan_forward_path(
                     current_canonical_status, desired_status, status_href,
                     allowed_hrefs, status_hrefs,
@@ -364,7 +335,7 @@ def main():
             continue
         if mode == "apply":
             partial_apply.attempting(action)
-        allowed_hrefs = allowed_status_hrefs(wp_id)
+        wp, allowed_hrefs = allowed_status_state(wp_id, project, current_source_status, status_hrefs)
         if status_href not in allowed_hrefs:
             if mode == "apply":
                 partial_apply.clear()
@@ -378,9 +349,11 @@ def main():
                 "allowed_status_hrefs": sorted(allowed_hrefs),
                 "reason": "openproject_workflow_transition_not_allowed",
             })
+            if mode == "apply":
+                break
             continue
         if mode == "apply":
-            updated = update_work_package_status(wp_id, status_href)
+            updated = update_work_package_status(wp_id, wp["lockVersion"], desired_status, status_href, project)
             action["updated_lock_version"] = updated.get("lockVersion")
             action["updated_openproject_status"] = (updated.get("_links", {}).get("status") or {}).get("title", "")
             partial_apply.applied(action)
@@ -417,6 +390,9 @@ def main():
         ],
         "temp_retained": bool(keep_temp),
     }
+    if skipped and partial_apply.applied_so_far:
+        out["applied_so_far"] = partial_apply.applied_so_far
+        out["operator_next_steps"].insert(0, "Inspect the confirmed steps and re-preview before applying again.")
     if status_path == "forward":
         out["policy"]["status_path"] = status_path
     if any(item.get("reason") == "status_scope_ready_only" for item in skipped):
@@ -446,4 +422,6 @@ except Exception as exc:
             out["operator_next_steps"].insert(0, "Check the failed work package in OpenProject first; the status write may have been applied.")
     elif entry.get("outcome_unknown") and entry.get("method") == "PATCH":
         out["operator_next_steps"] = ["Inspect the work package status before running the push again."]
+    guidance = exc.guidance if isinstance(exc, helper_envelope.OpenProjectWriteGuard) else "Re-preview before applying again."
+    out.setdefault("operator_next_steps", []).append(guidance)
     helper_envelope.emit(out, code)

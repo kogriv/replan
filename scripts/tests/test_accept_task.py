@@ -34,6 +34,7 @@ def read_text(path):
 
 
 class OpenProjectHandler(BaseHTTPRequestHandler):
+    invalid_target = ""
     status_name = "Developed"
     lock_version = 3
     start_date = ""
@@ -58,14 +59,28 @@ class OpenProjectHandler(BaseHTTPRequestHandler):
             "scheduleManually": True,
             "lockVersion": cls.lock_version,
             "_links": {
+                "project": {"href": "/api/v3/projects/9"},
                 "self": {"href": "/api/v3/work_packages/123"},
                 "status": {"href": f"/api/v3/statuses/{status_id}", "title": cls.status_name},
             },
         }
 
     def do_GET(self):
+        if self.path == "/api/v3/projects/demo":
+            return self.reply({"id": 9, "identifier": "demo"})
         if self.path == "/api/v3/work_packages/123":
-            self.reply(type(self).work_package())
+            wp = type(self).work_package()
+            if self.invalid_target == "moved":
+                wp["_links"]["project"]["href"] = "/api/v3/projects/10"
+            elif self.invalid_target == "missing":
+                del wp["_links"]["project"]
+            elif self.invalid_target == "conflict":
+                wp["_embedded"] = {"project": {"id": 10}}
+            elif self.invalid_target == "stale":
+                wp["id"] = 124
+            elif self.invalid_target == "different_task":
+                wp["subject"] = "Other task"
+            self.reply(wp)
         elif self.path == "/api/v3/statuses":
             self.reply({"_embedded": {"elements": [
                 {"name": "Developed", "_links": {"self": {"href": "/api/v3/statuses/5"}}},
@@ -88,6 +103,8 @@ class OpenProjectHandler(BaseHTTPRequestHandler):
             return
         length = int(self.headers.get("Content-Length", "0"))
         payload = json.loads(self.rfile.read(length) or b"{}")
+        if payload["lockVersion"] != type(self).lock_version:
+            return self.reply({"message": "stale"}, 409)
         if "startDate" in payload:
             type(self).start_date = payload["startDate"]
         if "dueDate" in payload:
@@ -222,6 +239,45 @@ else:
         proc = subprocess.run([SCRIPT], capture_output=True, text=True, env=actual_env, timeout=60)
         self.assertEqual(proc.stderr, "", proc.stderr)
         return proc, json.loads(proc.stdout)
+
+    def test_invalid_target_prevents_all_acceptance_writes_even_when_aligned(self):
+        def snapshot():
+            return {p: p.read_bytes() for p in Path(self.project).rglob("*") if p.is_file()}
+
+        self.addCleanup(setattr, OpenProjectHandler, "invalid_target", "")
+        OpenProjectHandler.status_name = "Closed"
+        OpenProjectHandler.start_date = OpenProjectHandler.due_date = "2026-10-26"
+        before = snapshot()
+        for problem in ("moved", "missing", "conflict", "stale", "different_task"):
+            with self.subTest(problem=problem):
+                OpenProjectHandler.invalid_target = problem
+                proc, out = self.run_helper(apply=True)
+                self.assertEqual(proc.returncode, 11, out)
+                expected = "stale_openproject_binding" if problem == "different_task" else "openproject_write_guard_failed"
+                self.assertEqual(out["error_codes"], [expected])
+                self.assertIn("Re-preview", " ".join(out["operator_next_steps"]))
+                self.assertEqual(OpenProjectHandler.lock_version, 3)
+                self.assertEqual(before, snapshot())
+
+    def test_stale_or_duplicate_binding_blocks_acceptance_before_local_writes(self):
+        OpenProjectHandler.status_name = "Closed"
+        OpenProjectHandler.start_date = OpenProjectHandler.due_date = "2026-10-26"
+        bindings = load_yaml(self.bindings)
+        root = bindings["openproject_private_bindings"]
+        root["project"]["project_href"] = "/api/v3/projects/10"
+        for problem in ("stale", "duplicate"):
+            with self.subTest(problem=problem):
+                if problem == "duplicate":
+                    del root["project"]["project_href"]
+                    root["tasks"].append(dict(root["tasks"][0]))
+                dump_yaml(self.bindings, bindings)
+                before = {p: p.read_bytes() for p in Path(self.project).rglob("*") if p.is_file()}
+                proc, out = self.run_helper(apply=True)
+                self.assertEqual(proc.returncode, 11, out)
+                self.assertEqual(out["error_codes"], ["openproject_write_guard_failed"])
+                self.assertIn("binding", out["errors"][0]["message"].lower())
+                self.assertEqual(OpenProjectHandler.lock_version, 3)
+                self.assertEqual(before, {p: p.read_bytes() for p in Path(self.project).rglob("*") if p.is_file()})
 
     def test_dry_run_prints_ordered_validated_plan_without_writes(self):
         before = read_text(os.path.join(self.project, "canonical", "tasks.yaml"))

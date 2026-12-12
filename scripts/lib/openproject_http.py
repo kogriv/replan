@@ -9,6 +9,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from helper_envelope import OpenProjectWriteGuard
 from platform_compat import normalize_windows_path
 
 
@@ -60,6 +61,153 @@ def openproject_durations_equal(actual, expected):
     if actual_seconds is False or expected_seconds is False:
         return actual == expected
     return abs(actual_seconds - expected_seconds) <= 1
+
+
+RESOURCE_ID = re.compile(r"[1-9][0-9]*")
+
+
+def positive_resource_id(value):
+    if type(value) not in (int, str) or not RESOURCE_ID.fullmatch(str(value)):
+        raise OpenProjectWriteGuard("Missing or invalid OpenProject resource id.")
+    return str(value)
+
+
+def check_self(resource, collection, expected):
+    links = resource.get("_links", {})
+    if not isinstance(links, dict):
+        raise OpenProjectWriteGuard("Invalid OpenProject resource links")
+    if "self" in links and (not isinstance(links["self"], dict)
+                            or links["self"].get("href") != f"/api/v3/{collection}/{expected}"):
+        raise OpenProjectWriteGuard(f"Conflicting {collection} self link.")
+
+
+def write_project(client, configured):
+    """Resolve the configured project once per operation, independently of the WP."""
+    if configured.isdigit():
+        if not RESOURCE_ID.fullmatch(configured):
+            raise ValueError("Invalid OpenProject project number")
+        return configured, None
+    if not configured or configured.strip() != configured:
+        raise ValueError("Missing or invalid OpenProject project identifier")
+    _, project = client.request_json(
+        "GET", "/api/v3/projects/" + urllib.parse.quote(configured, safe=""), expected=(200,),
+    )
+    if not isinstance(project, dict):
+        raise OpenProjectWriteGuard("Invalid OpenProject project lookup")
+    number = positive_resource_id(project.get("id"))
+    if project.get("identifier") != configured or project.get("_type", "Project") != "Project":
+        raise OpenProjectWriteGuard("OpenProject project lookup mismatch.")
+    check_self(project, "projects", number)
+    return number, configured
+
+
+def check_work_package(wp, wp_id, project, *, after=None):
+    number, identifier = project
+    if (not isinstance(wp, dict) or positive_resource_id(wp.get("id")) != positive_resource_id(wp_id)
+            or wp.get("_type", "WorkPackage") != "WorkPackage"):
+        raise OpenProjectWriteGuard("Unexpected OpenProject work package.")
+    check_self(wp, "work_packages", wp_id)
+    links = wp.get("_links", {})
+    embedded = wp.get("_embedded", {})
+    if not isinstance(embedded, dict):
+        raise OpenProjectWriteGuard("Invalid embedded work package resources")
+    owners = []
+    if "project" in links:
+        link = links["project"]
+        if (not isinstance(link, dict) or link.get("href") != f"/api/v3/projects/{number}"
+                or (identifier and link.get("identifier", identifier) != identifier)):
+            raise OpenProjectWriteGuard(f"Work package {wp_id} project link mismatch.")
+        owners.append(link.get("id", number))
+    for container in (embedded, wp):
+        if "project" in container:
+            owner = container["project"]
+            if not isinstance(owner, dict) or owner.get("_type", "Project") != "Project":
+                raise OpenProjectWriteGuard("Invalid work package project")
+            owners.append(owner.get("id"))
+            check_self(owner, "projects", number)
+            if identifier and owner.get("identifier", identifier) != identifier:
+                raise OpenProjectWriteGuard("Conflicting work package project identifier.")
+    for key in ("projectId", "project_id"):
+        if key in wp:
+            owners.append(wp[key])
+    if not owners or any(positive_resource_id(owner) != number for owner in owners):
+        raise OpenProjectWriteGuard(f"Missing or conflicting project for work package {wp_id}.")
+    lock = wp.get("lockVersion")
+    if type(lock) is not int or lock < 0 or (after is not None and lock <= after):
+        raise OpenProjectWriteGuard(f"Invalid lockVersion for work package {wp_id}.")
+    return lock
+
+
+def check_dates(wp):
+    for key in ("startDate", "dueDate"):
+        if key not in wp or (wp[key] is not None and not isinstance(wp[key], str)):
+            raise OpenProjectWriteGuard(f"Missing or invalid work package {key}.")
+
+
+def write_status_catalog(client):
+    out = []
+    _, first_page = client.request_json("GET", "/api/v3/statuses", expected=(200,))
+    items = list((first_page.get("_embedded") or {}).get("elements") or [])
+    total = int(first_page.get("total") or len(items))
+    page_size = int(first_page.get("pageSize") or len(items) or 100)
+    offset = int(first_page.get("offset") or 1)
+    while len(items) < total:
+        offset += 1
+        _, page = client.request_json(
+            "GET", f"/api/v3/statuses?pageSize={page_size}&offset={offset}",
+            expected=(200,),
+        )
+        batch = (page.get("_embedded") or {}).get("elements") or []
+        if not batch:
+            break
+        items.extend(batch)
+    for item in items:
+        name = item.get("name") or item.get("_links", {}).get("self", {}).get("title")
+        href = item.get("_links", {}).get("self", {}).get("href")
+        if "id" in item and href != "/api/v3/statuses/" + positive_resource_id(item["id"]):
+            raise OpenProjectWriteGuard("Conflicting status id and href")
+        out.append((name, href))
+    if len(items) != total:
+        raise OpenProjectWriteGuard("Incomplete status catalog")
+    return status_index(out)
+
+
+def status_index(items):
+    result = {}
+    seen = set()
+    for name, href in items:
+        if (not name or name in result or href in seen
+                or not re.fullmatch(r"/api/v3/statuses/[1-9][0-9]*", href or "")):
+            raise OpenProjectWriteGuard("Invalid or ambiguous OpenProject status catalog")
+        result[name] = href
+        seen.add(href)
+    return result
+
+
+def check_status(wp, name, catalog):
+    status = (wp.get("_links") or {}).get("status") or {}
+    if (not isinstance(status, dict) or not name or not catalog.get(name)
+            or status.get("title") != name or status.get("href") != catalog[name]):
+        raise OpenProjectWriteGuard("Work package status differs from expected status.")
+
+
+def unconfirmed_patch(wp_id, reason):
+    return RuntimeError(json.dumps({
+        "code": "openproject_unexpected_status", "method": "PATCH",
+        "path": f"/api/v3/work_packages/{wp_id}", "outcome_unknown": True,
+        "message": f"Unconfirmed work package {wp_id} update ({reason}). Inspect and re-preview.",
+    }))
+
+
+def patch_checked_work_package(client, wp_id, project, lock, payload):
+    """Send only the caller's checked lock and authenticate the returned resource."""
+    body = {**payload, "lockVersion": lock}
+    try:
+        _, updated = client.request_json("PATCH", f"/api/v3/work_packages/{wp_id}", body, expected=(200,))
+        check_work_package(updated, wp_id, project, after=lock)
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise unconfirmed_patch(wp_id, exc) from exc
+    return updated
 
 
 def work_package_payload_mismatches(resource, payload):
