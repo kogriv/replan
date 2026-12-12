@@ -9940,7 +9940,7 @@ tasks:
     title: Verify the v0.6.1 release commit and native Windows Agent Kit
     description: Create an empty untagged v0.6.1 release commit without CI-skip instructions. Rebuild and verify all six CLI and three agent-kit archives through the delegated local build workflow, and run the exact Windows kit on the approved Windows test stand. Keep all results local. No tag, branch push, publication, consumer switch or product code changes.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     assignee_hint:
       kind: resource
       id: resource.human.maintainer

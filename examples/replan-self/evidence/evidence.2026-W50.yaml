@@ -464,3 +464,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.verify-v061-release-commit-and-windows-kit
+  - id: evidence.self.accept-verify-v061-release-commit-and-windows-kit
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T12:26:19+07:00"
+    confidence: observed
+    summary: Maintainer accepted the locally rebuilt v0.6.1 release commit and the native Windows Agent Kit verification. Preserve both task date fields. Only push the exact tested source commit 353d515 for hosted CI, with no tag, release, or overlay publication.
+    targets:
+      - kind: task
+        id: task.self.verify-v061-release-commit-and-windows-kit

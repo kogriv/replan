@@ -9929,7 +9929,7 @@
           "raw": "Create an empty untagged v0.6.1 release commit without CI-skip instructions. Rebuild and verify all six CLI and three agent-kit archives through the delegated local build workflow, and run the exact Windows kit on the approved Windows test stand. Keep all results local. No tag, branch push, publication, consumer switch or product code changes."
         },
         "status": {
-          "name": "Developed"
+          "name": "Closed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -9943,7 +9943,7 @@
             "href": "/api/v3/work_packages/2443"
           },
           "status": {
-            "title": "Developed"
+            "title": "Closed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

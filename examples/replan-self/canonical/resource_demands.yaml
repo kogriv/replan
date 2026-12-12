@@ -20892,7 +20892,7 @@ resource_demands:
     planned_amount: 0.35
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.verify-v061-release-commit-and-windows-kit.local-dev
     task_ref:
       kind: task
@@ -20906,4 +20906,4 @@ resource_demands:
     planned_amount: 1
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
