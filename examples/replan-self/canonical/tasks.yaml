@@ -5187,7 +5187,7 @@ tasks:
     title: Make the bindings precedence test independent of the clock
     description: 'Found on 2026-10-30 while gating the onboarding design: TestBindingsLayerUsageAndPrecedence/helper_setting_alone_has_no_effect compares two replan export json runs byte for byte, but the output carries exported_at with the current second, so the test fails whenever the two runs fall into different seconds. Compare the outputs without the export timestamp.'
     type: implementation
-    tracking_status: accepted
+    tracking_status: in_progress
     planned_start: "2026-10-30"
     planned_finish: "2026-10-30"
     assignee_hint:

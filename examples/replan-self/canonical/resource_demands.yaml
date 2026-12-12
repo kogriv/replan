@@ -9528,9 +9528,9 @@ resource_demands:
     role: implementation_agent
     unit: agent_hours
     planned_amount: 0.25
-    remaining_amount: 0
+    remaining_amount: 0.25
     criticality: required
-    status: consumed
+    status: active
   - id: resource_demand.fix-flaky-bindings-precedence-test.maintainer
     task_ref:
       kind: task
@@ -9556,9 +9556,9 @@ resource_demands:
     role: development_environment
     unit: concurrent_slots
     planned_amount: 1
-    remaining_amount: 0
+    remaining_amount: 1
     criticality: required
-    status: consumed
+    status: active
   - id: resource_demand.fix-flaky-bindings-precedence-test.ci
     task_ref:
       kind: task
@@ -9570,9 +9570,9 @@ resource_demands:
     role: ci_runtime
     unit: ci_minutes
     planned_amount: 10
-    remaining_amount: 0
+    remaining_amount: 10
     criticality: required
-    status: consumed
+    status: active
   - id: resource_demand.fix-first-project-defects.agent
     task_ref:
       kind: task
