@@ -9958,7 +9958,7 @@ tasks:
     title: Rebuild the v0.6.1 candidate after the UTC test fix
     description: Build and verify all six CLI and three Agent Kit archives for the exact CI-green source commit 5b49c01 through the delegated local build workflow. Verify the resulting Windows Agent Kit on the native Windows test stand with sanitized inputs. Keep all artifacts local. No tag, branch push, publication, consumer switch or product code changes.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     assignee_hint:
       kind: resource
       id: resource.human.maintainer
@@ -9972,3 +9972,19 @@ tasks:
         object_type: work_package
         object_id: "2444"
         url: https://op.example.internal/work_packages/2444
+  - id: task.self.verify-v061-tagged-release-build
+    title: Verify the tagged v0.6.1 Release build without publishing
+    description: Tag the exact accepted v0.6.1 source commit 5b49c01 and push only that tag. Verify the hosted Release build, archive checksums against the accepted local candidate, and provenance. Do not create a release, upload release assets, modify work package dates or switch consumers.
+    type: implementation
+    tracking_status: in_progress
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.verify-v061-tagged-release-build.ci
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2445"
+        url: https://op.example.internal/work_packages/2445

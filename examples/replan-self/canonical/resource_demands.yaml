@@ -20920,7 +20920,7 @@ resource_demands:
     planned_amount: 0.35
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.rebuild-v061-candidate-after-utc-ci-fix.local-dev
     task_ref:
       kind: task
@@ -20933,5 +20933,19 @@ resource_demands:
     unit: concurrent_slots
     planned_amount: 1
     remaining_amount: 0
+    criticality: required
+    status: consumed
+  - id: resource_demand.verify-v061-tagged-release-build.ci
+    task_ref:
+      kind: task
+      id: task.self.verify-v061-tagged-release-build
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    resource_class: service_quota
+    role: ci_runtime
+    unit: ci_minutes
+    planned_amount: 4
+    remaining_amount: 4
     criticality: required
     status: active
