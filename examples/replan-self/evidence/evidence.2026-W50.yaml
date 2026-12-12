@@ -664,3 +664,23 @@ evidence:
     targets:
       - kind: task
         id: task.self.audit-replan-technical-v061
+  - id: evidence.self.astra-audit-lock-pde-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T14:48:22+07:00"
+    summary: The dedicated executor prepared the parsed command intent and consistent planning read fix on Go 1.27.5. 114 focused race-enabled top-level tests passed without skips. The exact patch is on local candidate commit 9587be5d9bc9418b36d2a7a1baa9bc93f3345b82; full independent verification is in progress. Measured execution time 410539 ms.
+    targets:
+      - kind: task
+        id: task.self.make-project-lock-follow-parsed-command
+  - id: evidence.self.astra-audit-lock-full-verification
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T14:55:27+07:00"
+    summary: 'Verified the F01 and F06 change at 9587be5d9bc9418b36d2a7a1baa9bc93f3345b82: the full Go race suite and Windows CLI test binary cross-compilation passed on the portable test runner; MVP smoke including 413 Python helper tests and 58 Agent Kit checks passed with pinned Go. Existing project dates and source repository remotes were not changed. No deployment or publication.'
+    targets:
+      - kind: task
+        id: task.self.make-project-lock-follow-parsed-command

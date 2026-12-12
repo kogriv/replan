@@ -10024,7 +10024,7 @@ tasks:
     title: Use parsed CLI flags for project locking and consistent planning reads
     description: Audit findings F01 and F06. Use the command's parsed flags as the only source of lock and recovery intent. Preserve diagnostic reads and preview semantics. Hold a shared lock for scenario diff and estimate backtest; scenario diff must compare projections of one workspace. Verify flag ordering, pending and first-lock cases, exact error contracts and existing recovery behavior.
     type: implementation
-    tracking_status: in_progress
+    tracking_status: review_ready
     priority: 800
     assignee_hint:
       kind: resource
@@ -10032,13 +10032,13 @@ tasks:
     resource_demands:
       - kind: resource_demand
         id: resource_demand.make-project-lock-follow-parsed-command.codex
+    tags:
+      - astra-audit-v061
     source_refs:
       - source: openproject
         object_type: work_package
         object_id: "2448"
         url: https://op.example.internal/work_packages/2448
-    tags:
-      - astra-audit-v061
   - id: task.self.make-acceptance-resume-idempotent
     title: Make task acceptance resume without duplicate resource actuals
     description: Audit findings F02. Persist and validate the acceptance operation identity, then resume each actual step by its business identity instead of a new timestamp. Refuse mismatched task, amount or evidence. Verify interrupted runs before and after each relevant write without double-counting CI or review effort.

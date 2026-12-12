@@ -46,3 +46,9 @@ commit. Read locks cover the entire calculation for backtest and scenario
 diff, with existing first-lock behavior. Scenario diff uses one shared input
 snapshot; no broad app or storage rewrite is in scope. Cover lock contention,
 pending journals, flag order and real read output in tests.
+
+Verification on `9587be5`: focused race tests, the full Go race suite,
+Windows amd64 CLI test binary cross-compilation, and MVP smoke passed with
+Go 1.27.5. Windows runtime and live integration were not part of this check.
+The first task awaits acceptance. Keep the operating limits above until the
+separate write-back and retry tasks are addressed.

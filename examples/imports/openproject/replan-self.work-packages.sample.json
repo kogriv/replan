@@ -10074,7 +10074,7 @@
           "raw": "Audit findings F01 and F06. Use the command's parsed flags as the only source of lock and recovery intent. Preserve diagnostic reads and preview semantics. Hold a shared lock for scenario diff and estimate backtest; scenario diff must compare projections of one workspace. Verify flag ordering, pending and first-lock cases, exact error contracts and existing recovery behavior."
         },
         "status": {
-          "name": "In progress"
+          "name": "Developed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10088,7 +10088,7 @@
             "href": "/api/v3/work_packages/2448"
           },
           "status": {
-            "title": "In progress"
+            "title": "Developed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

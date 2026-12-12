@@ -681,3 +681,25 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.audit-replan-technical-v061-completed
+  - id: actual.self-make-project-lock-follow-parsed-command.ai-codex-local.20261212T1448240700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.make-project-lock-follow-parsed-command
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.make-project-lock-follow-parsed-command.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.114038611
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-12T14:48:24+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.astra-audit-lock-pde-verified
