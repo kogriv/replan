@@ -10219,7 +10219,7 @@
           "raw": "Audit findings F09. Use the same resulting-demand invariants in preview and apply, including batch and related staged updates. Return structured diagnostics without embedding non-finite numeric values. Verify dry-run and apply agree on refusals and neither writes invalid state."
         },
         "status": {
-          "name": "Developed"
+          "name": "Closed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10233,7 +10233,7 @@
             "href": "/api/v3/work_packages/2453"
           },
           "status": {
-            "title": "Developed"
+            "title": "Closed"
           },
           "assignee": {
             "href": "/api/v3/users/101",
@@ -10248,7 +10248,7 @@
           "raw": "Audit findings F10. Build from an exact committed tree, exclude stray checkout files, and normalize archive metadata. Compare archive contents and digests for both Linux targets and the Windows kit across varied checkout mtimes and umasks. Assess equivalent CI comparison and provenance without retagging or replacing existing releases."
         },
         "status": {
-          "name": "New"
+          "name": "In progress"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10262,7 +10262,7 @@
             "href": "/api/v3/work_packages/2454"
           },
           "status": {
-            "title": "New"
+            "title": "In progress"
           },
           "assignee": {
             "href": "/api/v3/users/101",

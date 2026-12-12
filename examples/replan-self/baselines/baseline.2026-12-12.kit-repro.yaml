@@ -1,0 +1,25 @@
+baseline:
+  id: baseline.2026-12-12.kit-repro
+  name: Build reproducible Agent Kits from committed inputs
+  scope: tasks
+  created_at: "2026-12-12T17:32:01+07:00"
+  approved_at: "2026-12-12T17:32:01+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.make-agent-kit-builds-repeatable
+      priority: 500
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.make-agent-kit-builds-repeatable.codex
+      task: task.self.make-agent-kit-builds-repeatable
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 1
+  assumptions:
+    - Estimate one agent hour for committed inputs, repeatable archive metadata, checks across three kit targets and CI coverage assessment.
+  seal:
+    algorithm: sha256
+    digest: 5482b137ec9093176a8eb209b81212f1bea35ead135874b5f4179b31aee61548

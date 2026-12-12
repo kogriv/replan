@@ -934,3 +934,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.align-demand-preview-with-validation
+  - id: evidence.self.astra-audit-demand-preview-accepted
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T17:31:40+07:00"
+    confidence: observed
+    summary: Maintainer accepted the verified demand preview and validation changes.
+    targets:
+      - kind: task
+        id: task.self.align-demand-preview-with-validation
+  - id: evidence.self.astra-audit-kit-repro-start
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T17:32:01+07:00"
+    confidence: observed
+    summary: Maintainer authorized the Agent Kit reproducibility fix via the dedicated executor.
+    targets:
+      - kind: task
+        id: task.self.make-agent-kit-builds-repeatable
