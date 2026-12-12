@@ -101,3 +101,28 @@ task with a stale binding. Separate preview and apply invocations still
 rebuild their plans. They do not share an approval token. Use one writer
 and review a fresh preview after drift. Local and remote writes are not
 atomic. F07 covers the separate problem of reading a consistent local plan.
+
+## Local Sync Boundary
+
+F07 covers OpenProject import, date and status pushes, and dates-only
+acceptance. On a disposable copy before the fix, import offered candidates
+while a write was pending. A second CLI process set July 9–13 between the
+date review and its local write; the old helper overwrote those dates with
+July 8–12. A separate loopback test changed the second task during a batch.
+The old helpers sent both updates. These tests did not touch a live project.
+
+With `bbca76f`, the import refuses an unsettled journal without replaying it.
+For HTTP imports the first lock covers the initial read, not the request.
+The final locked read must agree with the first before snapshot publication.
+The [CLI contract](../spec/cli.md#replan-project) describes the local inputs
+read under one lock and the task digest required by the soft-date helper.
+The [operator loop](../spec/openproject-operator-loop.md#step-7-keep-openproject-write-back-narrow-and-reviewed)
+distinguishes refusal before any write from a partially applied batch.
+
+Independent checks retained July 9–13, kept the pending journal intact and
+stopped both pushes after the first confirmed update. A forward status
+transition also stopped between steps. No-op and ordinary multi-task paths
+remain supported. A change to an unrelated task can conservatively stop
+the operation. The digest does not cover private bindings or remote state.
+The local check cannot prevent changes while the remote request is in
+flight. Keep one operator at a time and verify drift after applying.

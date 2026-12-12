@@ -806,3 +806,23 @@ evidence:
     targets:
       - kind: task
         id: task.self.guard-sync-against-incomplete-replan-commit
+  - id: evidence.self.astra-audit-sync-guard-implementation
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T16:22:44+07:00"
+    summary: The dedicated executor implemented locked local sync inputs, guarded task and evidence writes and short import locks. Focused Go checks and 86 offline Python tests passed. Measured execution time 739227 ms.
+    targets:
+      - kind: task
+        id: task.self.guard-sync-against-incomplete-replan-commit
+  - id: evidence.self.astra-audit-sync-guard-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T16:32:21+07:00"
+    summary: Verified F07 on bbca76f. Go race suite, vet, UTC MVP smoke and 37 offline checks passed. Local drift stopped stale writes and retained earlier confirmed steps. No lock spans an HTTP request; there is no cross-system transaction.
+    targets:
+      - kind: task
+        id: task.self.guard-sync-against-incomplete-replan-commit

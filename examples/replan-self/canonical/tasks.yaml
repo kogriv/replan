@@ -10081,7 +10081,7 @@ tasks:
     title: Guard OpenProject sync against incomplete or stale RePlan state
     description: Audit findings F07. Make a consistent local planning snapshot and fail closed on pending journals or unavailable state before sync effects. Verify expected local values before applying imported changes. Do not hold a project lock during a network exchange or imply cross-system atomicity. Exercise offline helpers and interrupted-commit fixtures.
     type: implementation
-    tracking_status: in_progress
+    tracking_status: review_ready
     priority: 500
     assignee_hint:
       kind: resource

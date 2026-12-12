@@ -21030,7 +21030,7 @@ resource_demands:
     role: codex
     unit: agent_hours
     planned_amount: 1.5
-    remaining_amount: 1.5
+    remaining_amount: 0
     criticality: required
     status: active
   - id: resource_demand.make-overlay-workload-unit-safe-and-complete.codex
