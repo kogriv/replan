@@ -617,3 +617,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.publish-v061-release-and-notify-consumers
+  - id: evidence.self.publish-v061-release-and-notify-consumers-accepted
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T13:33:39+07:00"
+    confidence: observed
+    summary: Maintainer accepted the published v0.6.1 release, download verification and authorized consumer handoff. Close this release task without changing dates. The scoped consumer pilot continues independently.
+    targets:
+      - kind: task
+        id: task.self.publish-v061-release-and-notify-consumers

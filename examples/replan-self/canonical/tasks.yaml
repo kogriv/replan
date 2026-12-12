@@ -9992,7 +9992,7 @@ tasks:
     title: Publish and verify RePlan v0.6.1
     description: Publish the accepted v0.6.1 release on the existing verified tag. Upload the six CLI and three Agent Kit archives and both checksum manifests, verify published downloads, and notify authorized consumer sessions. Do not move the tag or change consumer project configurations.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     assignee_hint:
       kind: resource
       id: resource.human.maintainer
