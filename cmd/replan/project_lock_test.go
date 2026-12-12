@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -195,24 +194,58 @@ func TestDryRunTextStillTakesTheProjectWriteLock(t *testing.T) {
 
 func TestApplyEnvStillWritesWhenDryRunIsOnlyText(t *testing.T) {
 	t.Setenv("REPLAN_APPLY", "1")
-	project := filepath.Join(string(os.PathSeparator), "tmp", "project")
-	if !projectWriteIntentForArgs([]string{"evidence", "add", "--project", project, "--summary", "--dry-run"}).write {
-		t.Fatal("a --dry-run summary suppressed REPLAN_APPLY")
+	project := copyPlanningFixtureWithoutLock(t)
+	held, err := acquireProjectWriteLock(project, time.Second)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if projectWriteIntentForArgs([]string{"evidence", "add", "--project", project, "--dry-run"}).write {
-		t.Fatal("an explicit --dry-run did not win over REPLAN_APPLY")
+	defer held.close()
+	t.Setenv("REPLAN_LOCK_TIMEOUT_SECONDS", "0.001")
+	for _, tc := range []struct {
+		args []string
+		want int
+	}{
+		{[]string{"--summary", "--dry-run"}, exitConflict},
+		{[]string{"--dry-run"}, exitValidationFailed},
+	} {
+		stdout, stderr := tempOutputFiles(t)
+		defer stdout.Close()
+		defer stderr.Close()
+		args := append([]string{"evidence", "add", "--project", project}, tc.args...)
+		if got := run(args, stdout, stderr); got != tc.want {
+			t.Fatalf("%v exit %d: %s", args, got, readFileString(t, stdout.Name()))
+		}
 	}
 }
 
 func TestProjectWriteIntentInventory(t *testing.T) {
-	project := filepath.Join(string(os.PathSeparator), "tmp", "project")
+	t.Setenv("REPLAN_APPLY", "")
+	t.Setenv("REPLAN_LOCK_TIMEOUT_SECONDS", "0.001")
+	project := copyPlanningFixtureWithoutLock(t)
+	// An existing shared reader admits planning reads but excludes all writers,
+	// including the very first writer creating write.lock.
+	reader, err := acquireProjectReadLock(project, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.close()
 	inside := filepath.Join(project, "exports", "result.json")
-	outside := filepath.Join(string(os.PathSeparator), "tmp", "result.json")
+	outside := filepath.Join(t.TempDir(), "result.json")
+	decoy := t.TempDir()
 	tests := []struct {
 		name string
 		args []string
 		want bool
 	}{
+		{"bool before alias", []string{"task", "set-description", "--clear", "-p", project, "--apply"}, true},
+		{"last alias", []string{"task", "set-description", "--project", decoy, "-clear=true", "-p=" + project, "--apply=1"}, true},
+		{"last long name", []string{"task", "set-description", "-p", decoy, "--clear=false", "--project=" + project, "--apply"}, true},
+		{"last bool false", []string{"task", "set-description", "-p", project, "--apply", "-apply=false", "--dry-run"}, false},
+		{"scheduling", []string{"task", "set-scheduling", "--clear-priority", "--project", project, "--apply"}, true},
+		{"import bool", []string{"import", "github", "--include-closed", "--project", project, "--from-file", outside}, true},
+		{"project recovery", []string{"project", "recover", "--project", project, "--apply"}, true},
+		{"manifest inside", []string{"export", "json", "--project", decoy, "-p", project, "--output", outside, "--manifest", inside}, true},
+		{"trimmed output", []string{"taskjuggler", "run", "--project", project, "--output-dir", " " + inside + " "}, true},
 		{"canonical apply", []string{"evidence", "add", "--project", project, "--apply"}, true},
 		{"canonical dry run", []string{"evidence", "add", "--project", project, "--dry-run"}, false},
 		{"dry-run text is still a write", []string{"evidence", "add", "--project", project, "--summary", "--dry-run", "--apply"}, true},
@@ -220,9 +253,9 @@ func TestProjectWriteIntentInventory(t *testing.T) {
 		{"inline dry-run false still writes", []string{"evidence", "add", "--project", project, "--dry-run=false", "--apply"}, true},
 		{"scenario accept apply", []string{"scenario", "accept", "scenario.test", "--project", project, "--apply"}, true},
 		{"scenario accept preview", []string{"scenario", "accept", "scenario.test", "--project", project, "--dry-run"}, false},
-		{"openproject snapshot", []string{"import", "openproject", "--project", project}, true},
-		{"openproject dry run", []string{"import", "openproject", "--project", project, "--dry-run"}, false},
-		{"github snapshot", []string{"import", "github", "--project", project}, true},
+		{"openproject snapshot", []string{"import", "openproject", "--project", project, "--from-file", outside}, true},
+		{"openproject dry run", []string{"import", "openproject", "--project", project, "--from-file", outside, "--dry-run"}, false},
+		{"github snapshot", []string{"import", "github", "--project", project, "--from-file", outside}, true},
 		{"tracking candidates", []string{"tracking", "suggest", "--project", project, "--write-candidates"}, true},
 		{"dependency candidates", []string{"proposal", "suggest-dependencies", "--project", project, "--write-candidates"}, true},
 		{"taskjuggler candidate", []string{"taskjuggler", "import-result", "--project", project, "--write-candidate"}, true},
@@ -232,13 +265,60 @@ func TestProjectWriteIntentInventory(t *testing.T) {
 		{"export inside", []string{"export", "json", "--project", project, "--output", inside}, true},
 		{"export outside", []string{"export", "json", "--project", project, "--output", outside}, false},
 		{"taskjuggler default run", []string{"taskjuggler", "run", "--project", project}, true},
-		{"taskjuggler outside run", []string{"taskjuggler", "run", "--project", project, "--output-dir", outside}, false},
+		{"taskjuggler outside run", []string{"taskjuggler", "run", "--project", project, "--output-dir", outside, "--taskjuggler-bin", filepath.Join(t.TempDir(), "missing")}, false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := projectWriteIntentForArgs(test.args).write; got != test.want {
-				t.Fatalf("write intent = %t, want %t", got, test.want)
+			stdout, stderr := tempOutputFiles(t)
+			defer stdout.Close()
+			defer stderr.Close()
+			code := run(test.args, stdout, stderr)
+			out := readFileString(t, stdout.Name()) + readFileString(t, stderr.Name())
+			locked := code == exitConflict && strings.Contains(out, "project write lock")
+			if locked != test.want {
+				t.Fatalf("locked = %t, want %t, exit %d: %s", locked, test.want, code, out)
 			}
 		})
+	}
+}
+
+func TestCanonicalAppliesAndPlanningReadsRespectExclusiveLock(t *testing.T) {
+	project := copyPlanningFixtureWithoutLock(t)
+	writer, err := acquireProjectWriteLock(project, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.close()
+	t.Setenv("REPLAN_LOCK_TIMEOUT_SECONDS", "0.001")
+	t.Setenv("REPLAN_APPLY", "1")
+	before := snapshotProjectFiles(t, project)
+	commands := append([]string{"estimate backtest", "scenario diff"}, canonicalWriteCommands...)
+	for _, command := range commands {
+		if command == "init" {
+			continue
+		} // init arbitrates ownership by creating .replan.
+		t.Run(command, func(t *testing.T) {
+			args := strings.Fields(command)
+			if id := canonicalWriterTestPositional(command); id != "" {
+				args = append(args, id)
+			}
+			if command == "scenario diff" {
+				args = append(args, "--scenario-id", "scenario.test")
+			}
+			args = append(args, "--project", project, "--format", "json")
+			stdout, stderr := tempOutputFiles(t)
+			defer stdout.Close()
+			defer stderr.Close()
+			if got := run(args, stdout, stderr); got != exitConflict {
+				t.Fatalf("exit %d: %s %s", got, readFileString(t, stdout.Name()), readFileString(t, stderr.Name()))
+			}
+			env := readCLIEnvelope(t, stdout.Name())
+			if !hasDiagnosticCode(env.Errors, projectLockedCode) || string(env.Result) != "null" || env.Command != command {
+				t.Fatalf("lock refusal = %+v", env)
+			}
+		})
+	}
+	if !reflect.DeepEqual(before, snapshotProjectFiles(t, project)) {
+		t.Fatal("project changed under exclusive lock")
 	}
 }

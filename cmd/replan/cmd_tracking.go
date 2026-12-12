@@ -49,11 +49,9 @@ func runTrackingSuggest(args []string, stdout, stderr *os.File) int {
 	week := fs.String("week", "", "ISO week, for example 2026-W31")
 	actorID := fs.String("actor", "", "actor id creating proposal candidates")
 	writeCandidates := fs.Bool("write-candidates", false, "write supported tracking suggestions as reviewable proposal candidate files")
-	lock, code, done := parsePlanningFlags(fs, args, stdout, stderr)
-	if done {
+	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
 		return code
 	}
-	defer lock.close()
 	formatValue := strings.ToLower(*format)
 	if formatValue != "json" && formatValue != "markdown" && formatValue != "text" {
 		env := envelope{
@@ -84,6 +82,11 @@ func runTrackingSuggest(args []string, stdout, stderr *os.File) int {
 			return code
 		}
 	}
+	lock, code := lockProjectMutation(fs.Name(), *projectPath, formatValue, *writeCandidates, stdout, stderr)
+	if code != exitSuccess {
+		return code
+	}
+	defer lock.close()
 	result, err := app.NewTrackingService(newStore(*projectPath)).Suggest(context.Background(), app.TrackingSuggestRequest{
 		ProjectPath:     *projectPath,
 		Week:            *week,
@@ -171,10 +174,11 @@ func runActualCorrect(args []string, stdout, stderr *os.File) int {
 	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
 		return code
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("actual correct", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("actual correct", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	amountSet := false
 	fs.Visit(func(f *flag.Flag) {
 		if f.Name == "amount" {
@@ -224,10 +228,11 @@ func runActualCorrectStatus(args []string, stdout, stderr *os.File) int {
 	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
 		return code
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("actual correct-status", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("actual correct-status", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewActualService(newStore(*projectPath)).CorrectStatus(context.Background(), app.ActualCorrectStatusRequest{
 		AuditID: *auditID, StatusDate: *statusDate, Reason: *reason, EvidenceID: *evidenceID,
 		ActorID: *actorID, OccurredAt: *occurredAt, DryRun: dryRun,
@@ -295,10 +300,11 @@ func runActualAddConsumption(args []string, stdout, stderr *os.File) int {
 	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
 		return code
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("actual add-consumption", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("actual add-consumption", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewActualService(newStore(*projectPath)).AddConsumption(context.Background(), app.ActualAddConsumptionRequest{
 		TaskID:      *taskID,
 		DemandID:    *demandID,
@@ -353,10 +359,11 @@ func runActualSetRemaining(args []string, stdout, stderr *os.File) int {
 	if *fromFile != "" && (set["demand"] || set["amount"] || set["unit"]) {
 		return printPositionalUsageError(stdout, stderr, *format, "actual set-remaining", *projectPath, "actual_set_remaining_input_conflict", "--from-file cannot be combined with --demand, --amount, or --unit")
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("actual set-remaining", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("actual set-remaining", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	req := app.ActualSetRemainingRequest{
 		DemandID:   *demandID,
 		Amount:     *amount,
@@ -440,10 +447,11 @@ func runActualLifecycleCommand[T any](args []string, stdout, stderr *os.File, sp
 	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
 		return code
 	}
-	dryRun, code, done := requireCanonicalWriteChoice(spec.command, *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite(spec.command, *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := execute(*projectPath, flags, dryRun)
 	warnings, errorsOut := diagnostics(result)
 	env := envelope{OK: err == nil && len(errorsOut) == 0, Command: spec.command, ProjectPath: *projectPath, Result: result, Warnings: warnings, Errors: errorsOut}

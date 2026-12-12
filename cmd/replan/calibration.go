@@ -59,11 +59,9 @@ func runEstimateCalibrate(args []string, stdout, stderr *os.File) int {
 	approvedBy := fs.String("approved-by", "", "required human approving actor id")
 	occurredAt := fs.String("occurred-at", "", "optional RFC3339 approval time; defaults to now")
 	writeFlags := addCanonicalWriteFlags(fs)
-	lock, code, done := parsePlanningFlags(fs, args, stdout, stderr)
-	if done {
+	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
 		return code
 	}
-	defer lock.close()
 	var priorValue *float64
 	fs.Visit(func(item *flag.Flag) {
 		if item.Name == "prior" {
@@ -79,10 +77,11 @@ func runEstimateCalibrate(args []string, stdout, stderr *os.File) int {
 		fmt.Fprintln(stderr, parseErr)
 		return exitInvalidUsage
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("estimate calibrate", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("estimate calibrate", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewCalibrationService(newStore(*projectPath)).Calibrate(context.Background(), app.CalibrationCalibrateRequest{
 		BaselineIDs: baselines, AllBaselines: *allBaselines, Prior: priorValue, PriorSource: *priorSource, ResourceIDs: resources, Unit: *unit, Tag: *tag, Since: *since, IncludeReviewReady: *includeReviewReady, Exclusions: excluded,
 		ID: *id, Name: *name, ApprovedBy: *approvedBy, OccurredAt: *occurredAt, DryRun: dryRun, BySize: *bySize,
@@ -174,15 +173,14 @@ func runEstimateApply(args []string, stdout, stderr *os.File) int {
 	actorID := fs.String("actor", "", "required actor id")
 	occurredAt := fs.String("occurred-at", "", "optional RFC3339 creation time; defaults to now")
 	writeFlags := addCanonicalWriteFlags(fs)
-	lock, code, done := parsePlanningFlags(fs, args, stdout, stderr)
+	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
+		return code
+	}
+	dryRun, lock, code, done := beginCanonicalWrite("estimate apply", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
 	defer lock.close()
-	dryRun, code, done := requireCanonicalWriteChoice("estimate apply", *projectPath, *format, writeFlags, stdout, stderr)
-	if done {
-		return code
-	}
 	result, err := app.NewCalibrationService(newStore(*projectPath)).Apply(context.Background(), app.CalibrationApplyRequest{CalibrationID: *calibrationID, ScenarioID: *scenarioID, ActorID: *actorID, OccurredAt: *occurredAt, DryRun: dryRun})
 	env := envelope{OK: err == nil, Command: "estimate apply", ProjectPath: *projectPath, Result: result, Warnings: result.Warnings, Errors: result.Errors}
 	if strings.EqualFold(*format, "markdown") && err == nil {

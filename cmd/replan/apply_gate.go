@@ -70,6 +70,17 @@ func addCanonicalWriteFlags(fs *flag.FlagSet) canonicalWriteFlags {
 	}
 }
 
+// beginCanonicalWrite uses the handler's resolved apply choice for both
+// locking and execution. The caller owns the lock through result publication.
+func beginCanonicalWrite(command, projectPath, format string, flags canonicalWriteFlags, stdout, stderr *os.File) (bool, *projectWriteLock, int, bool) {
+	dryRun, code, done := requireCanonicalWriteChoice(command, projectPath, format, flags, stdout, stderr)
+	if done {
+		return false, nil, code, true
+	}
+	lock, code := lockProjectMutation(command, projectPath, format, !dryRun, stdout, stderr)
+	return dryRun, lock, code, code != exitSuccess
+}
+
 func requireCanonicalWriteChoice(command, projectPath, format string, flags canonicalWriteFlags, stdout, stderr *os.File) (dryRun bool, code int, done bool) {
 	if !isCanonicalWriteCommand(command) {
 		fmt.Fprintf(stderr, "internal error: unregistered canonical writer %q\n", command)

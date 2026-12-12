@@ -75,8 +75,12 @@ func NewWorkloadService(loader WorkspaceLoader) WorkloadService {
 
 func (s WorkloadService) Calculate(ctx context.Context, req WorkloadRequest) (WorkloadResult, error) {
 	ws, loadDiags := loadPlanningWorkspace(ctx, s.loader)
+	return calculateWorkspaceWorkload(s.loader.ProjectPath(), ws, loadDiags, req)
+}
+
+func calculateWorkspaceWorkload(projectPath string, ws domain.Workspace, loadDiags []Diagnostic, req WorkloadRequest) (WorkloadResult, error) {
 	result := WorkloadResult{
-		ProjectPath: s.loader.ProjectPath(),
+		ProjectPath: projectPath,
 		Week:        req.Week,
 		ScenarioID:  req.ScenarioID,
 		Resources:   []ResourceWorkload{},

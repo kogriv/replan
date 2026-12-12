@@ -23,10 +23,11 @@ func runActualReopenDemand(args []string, stdout, stderr *os.File) int {
 	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
 		return code
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("actual reopen-demand", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("actual reopen-demand", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	req := app.ActualReopenDemandRequest{
 		DemandID:   *demandID,
 		Reason:     *reason,
@@ -67,10 +68,11 @@ func runActualAcknowledgeOverrun(args []string, stdout, stderr *os.File) int {
 	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
 		return code
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("actual acknowledge-overrun", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("actual acknowledge-overrun", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewActualService(newStore(*projectPath)).AcknowledgeOverrun(context.Background(), app.ActualAcknowledgeOverrunRequest{
 		DemandID:   *demandID,
 		Reason:     *reason,

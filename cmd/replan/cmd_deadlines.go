@@ -72,10 +72,11 @@ func runDeadlineAdd(args []string, stdout, stderr *os.File) int {
 	if strings.ToLower(*format) != "json" && strings.ToLower(*format) != "text" {
 		return printTaskFormatError("deadline add", *projectPath, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("deadline add", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("deadline add", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	items := []app.DeadlineAddItem{{ID: *id, TaskID: *task, MilestoneID: *milestone, Date: *date, Type: *deadlineType, Criticality: *criticality, Timezone: *timezone, Source: *source, Description: *description}}
 	if *fromFile != "" {
 		data, readErr := os.ReadFile(*fromFile)

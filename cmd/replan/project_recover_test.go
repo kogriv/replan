@@ -262,6 +262,10 @@ func TestPlanningCommandsRefusePartiallyInstalledCommit(t *testing.T) {
 		{"report-waits", []string{"report", "waits"}, false},
 		{"dashboard", []string{"report", "dashboard", "--output", "refused-dashboard"}, false},
 		{"tracking-suggest", []string{"tracking", "suggest"}, true},
+		{"estimate-backtest", []string{"estimate", "backtest", "--include-review-ready"}, true},
+		{"estimate-backtest-markdown", []string{"estimate", "backtest", "--format", "markdown"}, false},
+		{"scenario-diff", []string{"scenario", "diff", "scenario.example"}, true},
+		{"scenario-diff-text", []string{"scenario", "diff", "--scenario-id", "scenario.example", "--format", "text"}, false},
 		{"estimate-list", []string{"estimate", "list"}, true},
 		{"estimate-show", []string{"estimate", "show", "calibration.example"}, true},
 		{"estimate-calibrate-preview", []string{"estimate", "calibrate", "--dry-run"}, true},
@@ -336,9 +340,17 @@ func TestPlanningCommandsRefusePartiallyInstalledCommit(t *testing.T) {
 func TestPlanningReadDoesNotCreateFirstLock(t *testing.T) {
 	project := copyPlanningFixtureWithoutLock(t)
 	before := snapshotProjectFiles(t, project)
-	stdout, stderr := tempOutputFiles(t)
-	if code := run([]string{"workload", "--project", project}, stdout, stderr); code != exitSuccess {
-		t.Fatalf("exit=%d stdout=%s stderr=%s", code, readFileString(t, stdout.Name()), readFileString(t, stderr.Name()))
+	for _, args := range [][]string{
+		{"workload", "--project", project},
+		{"scenario", "diff", "-p", project, "scenario.ivan-unavailable-week-28"},
+		{"estimate", "backtest", "--all-baselines", "-p", project, "--resource", "resource.human.ivan", "--unit", "hours"},
+	} {
+		stdout, stderr := tempOutputFiles(t)
+		defer stdout.Close()
+		defer stderr.Close()
+		if code := run(args, stdout, stderr); code != exitSuccess {
+			t.Fatalf("%v exit=%d stdout=%s stderr=%s", args, code, readFileString(t, stdout.Name()), readFileString(t, stderr.Name()))
+		}
 	}
 	if after := snapshotProjectFiles(t, project); !reflect.DeepEqual(before, after) {
 		t.Fatal("ordinary read changed project files")
@@ -406,4 +418,52 @@ func TestScenarioAcceptRecoversPendingCommit(t *testing.T) {
 		t.Fatalf("warnings = %#v, want recovered_commit", env.Warnings)
 	}
 	assertRecoveredProjectValid(t, project, "scenario-approval")
+}
+
+func TestParsedChoicesPreservePendingJournal(t *testing.T) {
+	project := copyPlanningFixtureWithoutLock(t)
+	writeTestCommitJournal(t, project, interruptedEvidenceFiles(t, project, "parsed"))
+	before := snapshotProjectFiles(t, project)
+	bindings := writeCLIBindings(t, "task.op.1234", "92")
+	for _, tc := range []struct {
+		name, apply string
+		flags       []string
+		want        int
+	}{
+		{"unknown", "1", []string{"--unknown"}, exitInvalidUsage},
+		{"bad boolean", "1", []string{"--clear=perhaps"}, exitInvalidUsage},
+		{"missing value", "", []string{"--apply", "--task"}, exitInvalidUsage},
+		{"help", "1", []string{"--help"}, exitSuccess},
+		{"conflict", "", []string{"--apply", "--clear", "--dry-run"}, exitInvalidUsage},
+		{"missing choice", "", []string{"--reason", "--apply"}, exitInvalidUsage},
+		{"bindings", "1", []string{"--clear", "--bindings", bindings}, exitInvalidUsage},
+		{"preview", "1", []string{"--clear", "--dry-run", "--task", "task.op.1234", "--actor", "actor.human.operator", "--reason", "preview", "--evidence", "evidence.github.pr.45"}, exitSuccess},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("REPLAN_APPLY", tc.apply)
+			args := append([]string{"task", "set-description", "-p", project}, tc.flags...)
+			stdout, stderr := tempOutputFiles(t)
+			defer stdout.Close()
+			defer stderr.Close()
+			if got := run(args, stdout, stderr); got != tc.want {
+				t.Fatalf("exit %d: %s %s", got, readFileString(t, stdout.Name()), readFileString(t, stderr.Name()))
+			}
+			if !reflect.DeepEqual(before, snapshotProjectFiles(t, project)) {
+				t.Fatal("refusal or preview changed the pending project")
+			}
+		})
+	}
+	t.Setenv("REPLAN_APPLY", "1")
+	t.Setenv("REPLAN_OPENPROJECT_BINDINGS_LAYER", bindings)
+	stdout, stderr := tempOutputFiles(t)
+	defer stdout.Close()
+	defer stderr.Close()
+	args := []string{"task", "set-description", "--clear", "-p", project, "--bindings=", "--task", "task.op.1234", "--actor", "actor.human.operator", "--reason", "--dry-run", "--evidence", "evidence.github.pr.45"}
+	if got := run(args, stdout, stderr); got != exitSuccess {
+		t.Fatalf("apply exit %d: %s %s", got, readFileString(t, stdout.Name()), readFileString(t, stderr.Name()))
+	}
+	if !hasDiagnosticCode(readCLIEnvelope(t, stdout.Name()).Warnings, "recovered_commit") {
+		t.Fatal("apply did not recover")
+	}
+	assertRecoveredProjectValid(t, project, "parsed")
 }

@@ -20,207 +20,26 @@ const (
 var errProjectLockTimeout = errors.New("timed out waiting for the project write lock")
 
 type projectWriteIntent struct {
-	write         bool
-	command       string
-	projectPath   string
-	format        string
-	bindingsLayer bool
+	write       bool
+	command     string
+	projectPath string
+	format      string
+	clean       bool // Require a settled journal even for exclusive artifact publication.
 }
 
-// projectWriteIntentForArgs is the single CLI-level inventory of commands
-// that can write inside a project. It runs before command dispatch so loading,
-// planning, validation, and commit all happen while the lock is held.
-func projectWriteIntentForArgs(args []string) projectWriteIntent {
-	intent := projectWriteIntent{
-		command:     commandName(args),
-		projectPath: flagString(args, ".", "project", "p"),
-		format:      strings.ToLower(flagString(args, defaultCommandFormat(args), "format")),
-	}
-	if value, ok := flagStringSet(args, "bindings"); ok {
-		intent.bindingsLayer = value != ""
-	} else {
-		intent.bindingsLayer = os.Getenv("REPLAN_OPENPROJECT_BINDINGS_LAYER") != ""
-	}
-
-	if intent.projectPath == "" {
-		intent.projectPath = "."
-	}
-	dryRun := flagBool(args, false, "dry-run")
-	switch intent.command {
-	case "init":
-		// init creates .replan atomically and acquires the lock itself. Keeping
-		// this out of the generic pre-dispatch lock is what makes two first
-		// initializations race on one mkdir, with exactly one winner.
-		intent.write = false
-	case "import openproject", "import github":
-		intent.write = !dryRun
-	case "tracking suggest", "proposal suggest-dependencies":
-		intent.write = flagBool(args, false, "write-candidates")
-	case "taskjuggler import-result":
-		intent.write = !dryRun && flagBool(args, false, "write-candidate")
-	case "report weekly":
-		intent.write = flagBool(args, false, "write")
-	case "report dashboard":
-		if output, ok := flagStringSet(args, "output"); ok && output != "" {
-			intent.write = pathInsideProject(intent.projectPath, output)
-		}
-	case "export json", "export csv", "export taskjuggler":
-		for _, name := range []string{"output", "manifest"} {
-			if output, ok := flagStringSet(args, name); ok && output != "" && pathInsideProjectFromWorkingDirectory(intent.projectPath, output) {
-				intent.write = true
-			}
-		}
-	case "taskjuggler run":
-		output, set := flagStringSet(args, "output-dir")
-		intent.write = !set || strings.TrimSpace(output) == "" || pathInsideProjectFromWorkingDirectory(intent.projectPath, output)
-	default:
-		if isCanonicalWriteCommand(intent.command) {
-			// Explicit dry-run wins over REPLAN_APPLY, matching the apply gate.
-			intent.write = !dryRun && (flagBool(args, false, "apply") || os.Getenv("REPLAN_APPLY") == "1")
+// Only real state writes recover. Ordinary previews (including live imports)
+// stay unlocked. Planning previews instead require a consistent read.
+func lockProjectMutation(command, projectPath, format string, write bool, stdout, stderr *os.File) (*projectWriteLock, int) {
+	intent := projectWriteIntent{command: command, projectPath: projectPath, format: strings.ToLower(format), write: write && !bindingsLayerActive()}
+	if !intent.write {
+		switch command {
+		case "estimate calibrate", "estimate apply", "tracking suggest", "taskjuggler import-result":
+			intent.clean = true
+		default:
+			return nil, exitSuccess
 		}
 	}
-	return intent
-}
-
-func (intent projectWriteIntent) planningCommand() bool {
-	switch intent.command {
-	case "scenario accept", "scenario apply", "workload", "next", "report weekly", "report state", "report dashboard",
-		"report estimates", "report waits", "estimate list", "estimate show",
-		"export json", "export csv", "export taskjuggler", "taskjuggler run",
-		"dev validate-taskjuggler", "estimate calibrate", "estimate apply",
-		"tracking suggest", "taskjuggler import-result":
-		return true
-	default:
-		return false
-	}
-}
-
-// Artifact-producing reads still take the write lock when publishing inside
-// the project. Only operations that change project state can recover first.
-func (intent projectWriteIntent) requiresCleanCommit() bool {
-	switch intent.command {
-	case "scenario accept", "scenario apply":
-		// Previews only read. Writes recover under the lock after parsing.
-		return false
-	case "estimate calibrate", "estimate apply", "tracking suggest", "taskjuggler import-result":
-		return !intent.write || intent.bindingsLayer
-	default:
-		return intent.planningCommand()
-	}
-}
-
-func commandName(args []string) string {
-	if len(args) == 0 {
-		return ""
-	}
-	if len(args) > 1 && !strings.HasPrefix(args[1], "-") {
-		candidate := args[0] + " " + args[1]
-		if isCanonicalWriteCommand(candidate) {
-			return candidate
-		}
-		switch candidate {
-		case "import openproject", "import github", "tracking suggest", "proposal suggest-dependencies", "taskjuggler import-result", "taskjuggler run", "report weekly", "report dashboard", "export json", "export csv", "export taskjuggler", "report state", "report estimates", "report waits", "estimate list", "estimate show", "dev validate-taskjuggler":
-			return candidate
-		}
-	}
-	return args[0]
-}
-
-func defaultCommandFormat(args []string) string {
-	switch commandName(args) {
-	case "report weekly":
-		return "markdown"
-	case "report dashboard":
-		return "html"
-	case "export taskjuggler", "next":
-		return "text"
-	case "export csv":
-		return "csv"
-	default:
-		return "json"
-	}
-}
-
-// scannerBoolFlags are the switches this pre-parse inventory reads as
-// booleans. Every other flag keeps its following argument as a value, even
-// when that value is itself spelled like --dry-run. Otherwise
-// `evidence add --summary --dry-run --apply` looks like a preview and skips
-// the write lock while the real parser still writes.
-var scannerBoolFlags = map[string]bool{
-	"dry-run": true, "apply": true, "write": true,
-	"write-candidates": true, "write-candidate": true,
-}
-
-// advanceFlag returns the index of this flag when it carries its value inline
-// or is a boolean. For a valued flag it returns the index of that value, so
-// the caller's loop step lands on the next flag.
-func advanceFlag(args []string, i int) int {
-	name, inline := flagName(args[i])
-	if inline || scannerBoolFlags[name] || i+1 >= len(args) {
-		return i
-	}
-	return i + 1
-}
-
-func flagBool(args []string, fallback bool, name string) bool {
-	value := fallback
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		if arg == "--" || !strings.HasPrefix(arg, "-") || arg == "-" {
-			if arg == "--" {
-				break
-			}
-			continue
-		}
-		got, inline := flagName(arg)
-		if got == name && scannerBoolFlags[name] {
-			if inline {
-				if parsed, err := strconv.ParseBool(arg[strings.IndexByte(arg, '=')+1:]); err == nil {
-					value = parsed
-				}
-			} else {
-				value = true
-			}
-		}
-		i = advanceFlag(args, i)
-	}
-	return value
-}
-
-func flagString(args []string, fallback string, names ...string) string {
-	if value, ok := flagStringSet(args, names...); ok {
-		return value
-	}
-	return fallback
-}
-
-func flagStringSet(args []string, names ...string) (string, bool) {
-	value := ""
-	set := false
-	wanted := map[string]bool{}
-	for _, name := range names {
-		wanted[name] = true
-	}
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		if arg == "--" || !strings.HasPrefix(arg, "-") || arg == "-" {
-			if arg == "--" {
-				break
-			}
-			continue
-		}
-		got, inline := flagName(arg)
-		if wanted[got] {
-			switch {
-			case inline:
-				value, set = arg[strings.IndexByte(arg, '=')+1:], true
-			case !scannerBoolFlags[got] && i+1 < len(args):
-				value, set = args[i+1], true
-			}
-		}
-		i = advanceFlag(args, i)
-	}
-	return value, set
+	return lockProjectCommand(stdout, stderr, intent)
 }
 
 func pathInsideProjectFromWorkingDirectory(projectPath, outputPath string) bool {

@@ -872,3 +872,46 @@ func approveScenarioFixture(t *testing.T, service app.ScenarioService, id string
 		t.Fatalf("accept %s: %v, diagnostics: %#v", id, err, result.Errors)
 	}
 }
+
+type singlePlanningLoad struct {
+	filestore.Store
+	calls int
+	fail  bool
+}
+
+func (l *singlePlanningLoad) Load(context.Context) (domain.Workspace, []app.Diagnostic) {
+	panic("unexpected diagnostic load")
+}
+
+func (l *singlePlanningLoad) LoadPlanning(ctx context.Context) (domain.Workspace, []app.Diagnostic) {
+	l.calls++
+	if l.fail || l.calls > 1 {
+		return domain.Workspace{}, []app.Diagnostic{{Code: "read_failed", Severity: "error"}}
+	}
+	return l.Store.LoadPlanning(ctx)
+}
+
+func TestScenarioDiffUsesOnePlanningWorkspace(t *testing.T) {
+	loader := &singlePlanningLoad{Store: filestore.New(copyScenarioProjectFixture(t))}
+	diff, err := app.NewScenarioService(loader).Diff(context.Background(), app.ScenarioDiffRequest{ID: "scenario.ivan-unavailable-week-28", Week: "2026-W28"})
+	if err != nil || loader.calls != 1 {
+		t.Fatalf("loads=%d err=%v errors=%v", loader.calls, err, diff.Errors)
+	}
+	before := findWorkloadRow(t, diff.WorkloadBefore, "resource.human.ivan", "hours")
+	after := findWorkloadRow(t, diff.WorkloadAfter, "resource.human.ivan", "hours")
+	if before.Capacity != 32 || after.Capacity != 24 {
+		t.Fatalf("capacity %g -> %g", before.Capacity, after.Capacity)
+	}
+}
+
+func TestPlanningLoadFailureStopsDiffAndBacktest(t *testing.T) {
+	loader := &singlePlanningLoad{fail: true}
+	diff, err := app.NewScenarioService(loader).Diff(context.Background(), app.ScenarioDiffRequest{ID: "missing"})
+	if err == nil || len(diff.Errors) != 1 || diff.Errors[0].Code != "read_failed" || len(diff.WorkloadBefore)+len(diff.WorkloadAfter) != 0 {
+		t.Fatalf("diff=%+v err=%v", diff, err)
+	}
+	backtest, err := app.NewCalibrationService(loader).Backtest(context.Background(), app.CalibrationBacktestRequest{})
+	if err == nil || len(backtest.Errors) != 1 || backtest.Errors[0].Code != "read_failed" || len(backtest.Windows) != 0 {
+		t.Fatalf("backtest=%+v err=%v", backtest, err)
+	}
+}

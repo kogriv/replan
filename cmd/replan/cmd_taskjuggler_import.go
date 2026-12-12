@@ -60,8 +60,11 @@ func runTaskJugglerImportResult(args []string, stdout, stderr *os.File) int {
 	writeCandidate := fs.Bool("write-candidate", false, "write reviewable scenario/proposal candidate files without mutating canonical state")
 	actorID := fs.String("actor", "", "actor id creating candidate files; required with --write-candidate")
 	format := fs.String("format", "json", "output format: json, markdown or text")
-	lock, code, done := parsePlanningFlags(fs, args, stdout, stderr)
-	if done {
+	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
+		return code
+	}
+	lock, code := lockProjectMutation(fs.Name(), *projectPath, *format, *writeCandidate && !*dryRun, stdout, stderr)
+	if code != exitSuccess {
 		return code
 	}
 	defer lock.close()

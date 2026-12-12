@@ -91,10 +91,11 @@ func runTaskAdd(args []string, stdout, stderr *os.File) int {
 	if !supportedTaskFormat(*format) {
 		return printTaskFormatError("task add", *projectPath, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("task add", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("task add", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	set := visitedFlags(fs)
 	var leadTime *domain.LeadTime
 	if set["lead-time-working-days"] || set["lead-time-calendar-days"] || set["lead-time-reason"] {
@@ -147,10 +148,11 @@ func runTaskSetScheduling(args []string, stdout, stderr *os.File) int {
 	if !supportedTaskFormat(*format) {
 		return printTaskFormatError("task set-scheduling", *projectPath, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("task set-scheduling", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("task set-scheduling", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	set := visitedFlags(fs)
 	var leadTime *domain.LeadTime
 	if set["lead-time-working-days"] || set["lead-time-calendar-days"] {
@@ -187,10 +189,11 @@ func runTaskSetDates(args []string, stdout, stderr *os.File) int {
 	if !supportedTaskFormat(*format) {
 		return printTaskFormatError("task set-dates", *projectPath, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("task set-dates", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("task set-dates", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewTaskService(newStore(*projectPath)).SetDates(context.Background(), app.TaskSetDatesRequest{TaskID: *taskID, PlannedStart: *plannedStart, PlannedFinish: *plannedFinish, Reason: *reason, ActorID: *actor, EvidenceID: *evidence, OccurredAt: *occurredAt, DryRun: dryRun})
 	env := envelope{OK: err == nil && len(result.Errors) == 0, Command: "task set-dates", ProjectPath: *projectPath, Result: result, Warnings: result.Warnings, Errors: result.Errors}
 	return printScenarioEnvelope(stdout, stderr, *format, env, err)
@@ -213,10 +216,11 @@ func runTaskRecordActualWindow(args []string, stdout, stderr *os.File) int {
 	if !supportedTaskFormat(*format) {
 		return printTaskFormatError("task record-actual-window", *projectPath, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("task record-actual-window", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("task record-actual-window", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewTaskService(newStore(*projectPath)).RecordActualWindow(context.Background(), app.TaskRecordActualWindowRequest{TaskID: *taskID, Reason: *reason, ActorID: *actor, EvidenceID: *evidence, OccurredAt: *occurredAt, DryRun: dryRun})
 	env := envelope{OK: err == nil && len(result.Errors) == 0, Command: "task record-actual-window", ProjectPath: *projectPath, Result: result, Warnings: result.Warnings, Errors: result.Errors}
 	return printScenarioEnvelope(stdout, stderr, *format, env, err)
@@ -240,10 +244,11 @@ func runTaskSetTitle(args []string, stdout, stderr *os.File) int {
 	if !supportedTaskFormat(*format) {
 		return printTaskFormatError("task set-title", *projectPath, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("task set-title", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("task set-title", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewTaskService(newStore(*projectPath)).SetTitle(context.Background(), app.TaskSetTitleRequest{TaskID: *taskID, Title: *title, Reason: *reason, ActorID: *actor, EvidenceID: *evidence, OccurredAt: *occurredAt, DryRun: dryRun})
 	env := envelope{OK: err == nil && len(result.Errors) == 0, Command: "task set-title", ProjectPath: *projectPath, Result: result, Warnings: result.Warnings, Errors: result.Errors}
 	return printScenarioEnvelope(stdout, stderr, *format, env, err)
@@ -269,10 +274,11 @@ func runTaskSetDescription(args []string, stdout, stderr *os.File) int {
 	if !supportedTaskFormat(*format) {
 		return printTaskFormatError("task set-description", *projectPath, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("task set-description", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("task set-description", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	set := visitedFlags(fs)
 	descriptionSet := set["description"] || set["description-file"]
 	sourceCount := 0
@@ -351,10 +357,11 @@ func runEvidenceAdd(args []string, stdout, stderr *os.File) int {
 		}
 		return exitInvalidUsage
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("evidence add", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("evidence add", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	targets := make([]domain.Ref, 0, len(rawTargets))
 	for _, raw := range rawTargets {
 		kind, targetID, found := strings.Cut(raw, ":")

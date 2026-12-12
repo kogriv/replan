@@ -97,10 +97,11 @@ func runDemandAdd(args []string, stdout, stderr *os.File) int {
 	if !supportedTaskFormat(*format) {
 		return printTaskFormatError("demand add", *projectPath, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("demand add", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("demand add", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	set := visitedFlags(fs)
 	levelledValue, err := optionalBoolValue(*levelled, set["levelled"])
 	if err != nil {
@@ -150,10 +151,11 @@ func runDemandSet(args []string, stdout, stderr *os.File) int {
 	if !supportedTaskFormat(*format) {
 		return printTaskFormatError("demand set", *projectPath, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("demand set", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("demand set", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	set := visitedFlags(fs)
 	levelledValue, parseErr := optionalBoolValue(*levelled, set["levelled"])
 	if parseErr != nil {
@@ -199,10 +201,11 @@ func runDemandMove(args []string, stdout, stderr *os.File) int {
 	if !supportedTaskFormat(*format) {
 		return printTaskFormatError("demand move", *projectPath, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("demand move", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("demand move", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	set := visitedFlags(fs)
 	result, err := app.NewDemandService(newStore(*projectPath)).Move(context.Background(), app.DemandMoveRequest{ID: positional, NewID: *id, Suffix: *suffix, ToResourceID: *toResource, ToPoolID: *toPool, Amount: floatPtrIf(set["amount"], *amount), Reason: *reason, ActorID: *actor, EvidenceID: *evidence, OccurredAt: *occurredAt, DryRun: dryRun})
 	return printDemandResult("demand move", *projectPath, *format, result, err, stdout, stderr)

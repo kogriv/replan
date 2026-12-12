@@ -194,31 +194,39 @@ func parseCommandFlags(fs *flag.FlagSet, args []string, stdout, stderr *os.File)
 	return code, true
 }
 
-// parsePlanningFlags supplies the same lock and recovery policy to readers,
-// artifact publishers and guarded writes in the planning command families.
+// Planning reads and artifact publishers require a settled journal. Read the
+// actual bound values, including defaults and the last assignment to -p/--project.
 func parsePlanningFlags(fs *flag.FlagSet, args []string, stdout, stderr *os.File) (*projectWriteLock, int, bool) {
 	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
 		return nil, code, true
 	}
-	// Reuse the write inventory with parsed values. In particular, a string
-	// argument that looks like a flag cannot redirect the journal check.
-	parsed := strings.Fields(fs.Name())
-	fs.Visit(func(f *flag.Flag) {
-		if f.Name != "bindings" {
-			parsed = append(parsed, "--"+f.Name+"="+f.Value.String())
-		}
-	})
-	intent := projectWriteIntentForArgs(parsed)
-	if format := fs.Lookup("format"); format != nil {
-		intent.format = strings.ToLower(format.Value.String())
+	project := fs.Lookup("project").Value.String()
+	if project == "" {
+		project = "."
 	}
-	if isCanonicalWriteCommand(intent.command) {
-		// Let the command report invalid choices before any recovery or lock.
-		dryRun, apply := flagBool(parsed, false, "dry-run"), flagBool(parsed, false, "apply")
-		if intent.bindingsLayer || (dryRun && apply) || (!dryRun && !intent.write) {
-			return nil, exitSuccess, false
-		}
+	format := "csv" // export csv has no format flag
+	if f := fs.Lookup("format"); f != nil {
+		format = strings.ToLower(f.Value.String())
 	}
+	intent := projectWriteIntent{command: fs.Name(), projectPath: project, format: format, clean: true}
+	switch fs.Name() {
+	case "report weekly":
+		intent.write = fs.Lookup("write").Value.(flag.Getter).Get().(bool)
+	case "report dashboard":
+		output := fs.Lookup("output").Value.String()
+		intent.write = output != "" && pathInsideProject(project, output)
+	case "export json", "export csv", "export taskjuggler":
+		for _, name := range []string{"output", "manifest"} {
+			output := fs.Lookup(name).Value.String()
+			if output != "" && pathInsideProjectFromWorkingDirectory(project, output) {
+				intent.write = true
+			}
+		}
+	case "taskjuggler run":
+		output := strings.TrimSpace(fs.Lookup("output-dir").Value.String())
+		intent.write = output == "" || pathInsideProjectFromWorkingDirectory(project, output)
+	}
+	intent.write = intent.write && !bindingsLayerActive()
 	lock, code := lockProjectCommand(stdout, stderr, intent)
 	return lock, code, code != exitSuccess
 }

@@ -53,10 +53,11 @@ func runProjectSetCalibration(args []string, stdout, stderr *os.File) int {
 	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
 		return code
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("project set-calibration", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("project set-calibration", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewProjectService(newStore(*projectPath)).SetCalibration(context.Background(), app.ProjectSetCalibrationRequest{
 		RequireMeasurement: requireMeasurement, ClearRequireMeasurement: *clearRequireMeasurement,
 		Reason: *reason, EvidenceID: *evidenceID, ActorID: *actorID, OccurredAt: *occurredAt, DryRun: dryRun,
@@ -85,10 +86,11 @@ func runProjectFormat(args []string, stdout, stderr *os.File) int {
 		env := envelope{OK: false, Command: "project format", ProjectPath: *projectPath, Result: nil, Warnings: []app.Diagnostic{}, Errors: []app.Diagnostic{{Code: "unsupported_format", Message: "supported formats are json and text", Severity: "error"}}}
 		return printScenarioEnvelope(stdout, stderr, "json", env, app.ErrValidationFailed)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("project format", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("project format", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewProjectService(newStore(*projectPath)).Format(context.Background(), app.ProjectFormatRequest{Reason: *reason, ActorID: *actorID, DryRun: dryRun})
 	lines := []string{
 		fmt.Sprintf("- Project: `%s`", result.ProjectID),
@@ -117,10 +119,11 @@ func runProjectRecover(args []string, stdout, stderr *os.File) int {
 	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
 		return code
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("project recover", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("project recover", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	metadataInfo, statErr := os.Stat(filepath.Join(*projectPath, ".replan"))
 	if statErr != nil || !metadataInfo.IsDir() {
 		message := fmt.Sprintf("project path %s was not found", *projectPath)
@@ -188,10 +191,11 @@ func runProjectMigrate(args []string, stdout, stderr *os.File) int {
 	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
 		return code
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("project migrate", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("project migrate", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewProjectService(newStore(*projectPath)).Migrate(context.Background(), app.ProjectMigrateRequest{
 		Reason: *reason, ActorID: *actorID, OccurredAt: *occurredAt, DryRun: dryRun,
 	})
@@ -217,10 +221,11 @@ func runProjectSetStatusDate(args []string, stdout, stderr *os.File) int {
 	if code, done := parseCommandFlags(fs, args, stdout, stderr); done {
 		return code
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("project set-status-date", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("project set-status-date", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewProjectService(newStore(*projectPath)).SetStatusDate(context.Background(), app.ProjectSetStatusDateRequest{
 		Date:       *date,
 		Reason:     *reason,

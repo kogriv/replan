@@ -80,6 +80,9 @@ func (s CalibrationService) Backtest(ctx context.Context, req CalibrationBacktes
 		Warnings: []Diagnostic{}, Errors: []Diagnostic{},
 	}
 	appendLoadDiagnostics(&result.Warnings, &result.Errors, loadDiags)
+	if len(result.Errors) > 0 {
+		return result, ErrValidationFailed
+	}
 	baselines := validateBacktestRequest(&result.Errors, ws, req)
 	if len(result.Errors) > 0 {
 		return result, ErrValidationFailed

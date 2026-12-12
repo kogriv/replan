@@ -38,15 +38,6 @@ func run(args []string, stdout, stderr *os.File) (code int) {
 			_ = os.Unsetenv("REPLAN_OPENPROJECT_BINDINGS_LAYER")
 		}
 	}()
-	intent := projectWriteIntentForArgs(args)
-	// Planning commands acquire their lock after parsing their actual flags.
-	if !intent.planningCommand() && intent.write && !intent.bindingsLayer {
-		lock, code := lockProjectCommand(stdout, stderr, intent)
-		if code != exitSuccess {
-			return code
-		}
-		defer lock.close()
-	}
 	code = runCommand(args, stdout, stderr)
 	if code != exitSuccess {
 		if path := os.Getenv("REPLAN_OPENPROJECT_BINDINGS_LAYER"); path != "" && filestore.OpenProjectBindingsError(path) != nil {
@@ -57,7 +48,7 @@ func run(args []string, stdout, stderr *os.File) (code int) {
 }
 
 func lockProjectCommand(stdout, stderr *os.File, intent projectWriteIntent) (*projectWriteLock, int) {
-	clean := intent.requiresCleanCommit()
+	clean := intent.clean
 	if clean {
 		// Refuse a pending journal before an output command can create a lock.
 		if code := checkCleanCommit(stdout, stderr, intent); code != exitSuccess {
@@ -67,7 +58,7 @@ func lockProjectCommand(stdout, stderr *os.File, intent projectWriteIntent) (*pr
 	var lock *projectWriteLock
 	var err error
 	switch {
-	case intent.write && !intent.bindingsLayer:
+	case intent.write:
 		lock, err = acquireProjectWriteLock(intent.projectPath, projectWriteLockTimeout())
 	case clean:
 		lock, err = acquireProjectReadLock(intent.projectPath, projectWriteLockTimeout())

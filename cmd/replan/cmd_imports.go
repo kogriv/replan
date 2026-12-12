@@ -98,6 +98,11 @@ func runImportGitHub(args []string, stdout, stderr *os.File) int {
 			return code
 		}
 	}
+	lock, code := lockProjectMutation(fs.Name(), *projectPath, *format, !*dryRun, stdout, stderr)
+	if code != exitSuccess {
+		return code
+	}
+	defer lock.close()
 	result, err := app.NewGitHubImportService(newStore(*projectPath)).Import(context.Background(), app.GitHubImportRequest{
 		FromFile: *fromFile, DryRun: *dryRun, Profile: *profile, Repository: *repository, BaseURL: *baseURL,
 		TokenEnv: *tokenEnv, TokenEnvSet: tokenEnvSet, LiveFlagsSet: liveFlagsSet,
@@ -182,6 +187,11 @@ func runImportOpenProject(args []string, stdout, stderr *os.File) int {
 			return code
 		}
 	}
+	lock, code := lockProjectMutation(fs.Name(), *projectPath, *format, !*dryRun, stdout, stderr)
+	if code != exitSuccess {
+		return code
+	}
+	defer lock.close()
 	result, err := app.NewOpenProjectImportService(newStore(*projectPath)).Import(context.Background(), app.OpenProjectImportRequest{
 		FromFile:                 *fromFile,
 		DryRun:                   *dryRun,
@@ -298,10 +308,11 @@ func runImportAccept(args []string, stdout, stderr *os.File) int {
 	if done {
 		return code
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("import accept", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("import accept", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewImportAcceptService(newStore(*projectPath)).Accept(context.Background(), app.ImportAcceptRequest{
 		SnapshotID:            snapshotID,
 		DryRun:                dryRun,

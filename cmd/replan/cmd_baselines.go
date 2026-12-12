@@ -56,10 +56,11 @@ func runBaselineCreate(args []string, stdout, stderr *os.File) int {
 	if formatValue != "json" && formatValue != "text" {
 		return printTaskFormatError("baseline create", *projectPath, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("baseline create", *projectPath, formatValue, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("baseline create", *projectPath, formatValue, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewBaselineService(newStore(*projectPath)).Create(context.Background(), app.BaselineCreateRequest{
 		ID: *id, Name: *name, ApprovedBy: *approvedBy, StatusDate: *statusDate,
 		Assumptions: assumptions, OccurredAt: *occurredAt, DryRun: dryRun, TaskIDs: tasks,

@@ -86,10 +86,11 @@ func runDependencyAdd(args []string, stdout, stderr *os.File) int {
 	if strings.ToLower(*format) != "json" && strings.ToLower(*format) != "text" {
 		return printTaskFormatError("dependency add", *projectPath, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("dependency add", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("dependency add", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	items := []app.DependencyAddItem{{ID: *id, Type: *dependencyType, PredecessorID: *predecessor, SuccessorID: *successor, External: *external, Criticality: *criticality, Status: *status, Description: *description, RequiredState: *requiredState, ExpectedResolutionDate: *expectedResolutionDate}}
 	if *fromFile != "" {
 		var batch dependencyBatchFile
@@ -136,10 +137,11 @@ func runDependencySet(args []string, stdout, stderr *os.File) int {
 	if !supportedTaskFormat(*format) {
 		return printTaskFormatError("dependency set", *projectPath, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("dependency set", *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("dependency set", *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	set := visitedFlags(fs)
 	items := []app.DependencySetItem{{ID: positional, Status: stringPtrIf(set["status"], *status), RequiredState: stringPtrIf(set["required-state"], *requiredState), Criticality: stringPtrIf(set["criticality"], *criticality)}}
 	if *fromFile != "" {
@@ -312,6 +314,11 @@ func runProposalSuggestDependencies(args []string, stdout, stderr *os.File) int 
 		fmt.Fprintln(stderr, "proposal suggest-dependencies is preview-only; --dry-run=false is not supported")
 		return exitInvalidUsage
 	}
+	lock, code := lockProjectMutation(fs.Name(), *projectPath, *format, *writeCandidates, stdout, stderr)
+	if code != exitSuccess {
+		return code
+	}
+	defer lock.close()
 	result, err := app.NewProposalService(newStore(*projectPath)).SuggestDependencies(context.Background(), app.ProposalSuggestDependenciesRequest{
 		ActorID:         *actorID,
 		TaskID:          *taskID,
@@ -363,10 +370,11 @@ func runProposalDecision(args []string, stdout, stderr *os.File, decision string
 	if done {
 		return code
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("proposal "+decision, *projectPath, *format, writeFlags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("proposal "+decision, *projectPath, *format, writeFlags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	req := app.ProposalDecisionRequest{
 		ID:      positionalID,
 		ActorID: *actorID,

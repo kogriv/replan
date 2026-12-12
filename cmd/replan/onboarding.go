@@ -370,6 +370,11 @@ func runSetName(command, targetFlag, targetUsage, kind, field string, args []str
 	if done {
 		return code
 	}
+	lock, code := lockProjectMutation(command, flags.project, flags.format, !flags.dryRun, stdout, stderr)
+	if code != exitSuccess {
+		return code
+	}
+	defer lock.close()
 	result, err := call(flags)
 	if flags.format == "text" && err == nil {
 		return printSetNameText(stdout, kind, field, flags.targetID, result.PreviousName, result.NewName, result.NoOp, result.Applied)
@@ -438,10 +443,11 @@ func runResourceAdd(args []string, stdout, stderr *os.File) int {
 	if *format != "json" && *format != "text" {
 		return printTaskFormatError("resource add", *project, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("resource add", *project, *format, flags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("resource add", *project, *format, flags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	result, err := app.NewResourceService(newStore(*project)).Add(context.Background(), app.ResourceAddRequest{ID: *id, Class: *class, Name: *name, Capabilities: capabilities, WithActor: *withActor, ActorID: *actor, EvidenceID: *evidence, DryRun: dryRun})
 	if *format == "text" && err == nil {
 		mode := "Dry run"
@@ -524,10 +530,11 @@ func runCapacitySet(args []string, stdout, stderr *os.File) int {
 	if *format != "json" && *format != "text" {
 		return printTaskFormatError("capacity set", *project, stdout, stderr)
 	}
-	dryRun, code, done := requireCanonicalWriteChoice("capacity set", *project, *format, flags, stdout, stderr)
+	dryRun, lock, code, done := beginCanonicalWrite("capacity set", *project, *format, flags, stdout, stderr)
 	if done {
 		return code
 	}
+	defer lock.close()
 	parsedAmount, parseErr := strconv.ParseFloat(*amount, 64)
 	if *amount == "" || parseErr != nil {
 		diagnostic := app.Diagnostic{Code: "invalid_capacity_amount", Message: "--amount must be a number", Severity: "error", Target: app.Target{Kind: "capacity"}}

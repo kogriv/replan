@@ -361,7 +361,7 @@ func linkedScenarioProposals(proposals []domain.Proposal, scenarioID string) []d
 }
 
 func (s ScenarioService) Diff(ctx context.Context, req ScenarioDiffRequest) (ScenarioDiffResult, error) {
-	ws, loadDiags := s.loader.Load(ctx)
+	ws, loadDiags := loadPlanningWorkspace(ctx, s.loader)
 	result := ScenarioDiffResult{
 		ScenarioID:        req.ID,
 		Against:           req.Against,
@@ -390,7 +390,7 @@ func (s ScenarioService) Diff(ctx context.Context, req ScenarioDiffRequest) (Sce
 		return result, ErrValidationFailed
 	}
 
-	workload, err := NewWorkloadService(s.loader).Calculate(ctx, WorkloadRequest{Week: req.Week})
+	workload, err := calculateWorkspaceWorkload(s.loader.ProjectPath(), ws, nil, WorkloadRequest{Week: req.Week})
 	result.ScenarioName = scenario.Name
 	result.Changes = scenario.Changes
 	result.TaskChanges = scenarioTaskChanges(ws, scenario)
@@ -401,7 +401,7 @@ func (s ScenarioService) Diff(ctx context.Context, req ScenarioDiffRequest) (Sce
 		return result, err
 	}
 
-	after, err := NewWorkloadService(s.loader).Calculate(ctx, WorkloadRequest{Week: req.Week, ScenarioID: scenario.ID})
+	after, err := calculateWorkspaceWorkload(s.loader.ProjectPath(), ws, nil, WorkloadRequest{Week: req.Week, ScenarioID: scenario.ID})
 	result.WorkloadAfter = after.Resources
 	result.Warnings = appendDistinctDiagnostics(result.Warnings, after.Warnings...)
 	result.Errors = append(result.Errors, after.Errors...)

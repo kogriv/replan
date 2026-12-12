@@ -102,6 +102,13 @@ func runScenarioDiff(args []string, stdout, stderr *os.File) int {
 		return printInvalidWeek(stdout, "scenario diff", *projectPath, *week)
 	}
 
+	lock, code := lockProjectCommand(stdout, stderr, projectWriteIntent{
+		command: fs.Name(), projectPath: *projectPath, format: strings.ToLower(*format), clean: true,
+	})
+	if code != exitSuccess {
+		return code
+	}
+	defer lock.close()
 	result, err := app.NewScenarioService(newStore(*projectPath)).Diff(context.Background(), app.ScenarioDiffRequest{
 		ID:      resolvedID,
 		Against: *against,
