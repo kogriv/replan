@@ -791,3 +791,25 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.astra-audit-sync-guard-implementation
+  - id: actual.self-make-overlay-workload-unit-safe-and-complete.ai-codex-local.20261212T1646350700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.make-overlay-workload-unit-safe-and-complete
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.make-overlay-workload-unit-safe-and-complete.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.181278333
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-12T16:46:35+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.astra-audit-workload-units-implementation

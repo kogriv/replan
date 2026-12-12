@@ -850,3 +850,23 @@ evidence:
     targets:
       - kind: task
         id: task.self.make-overlay-workload-unit-safe-and-complete
+  - id: evidence.self.astra-audit-workload-units-implementation
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T16:46:35+07:00"
+    summary: The dedicated executor implemented typed resource loads, independent demand windows and capacity presence checks across Gantt and the OpenProject overlay, with regression tests and contract documentation. Measured execution time 652602 ms.
+    targets:
+      - kind: task
+        id: task.self.make-overlay-workload-unit-safe-and-complete
+  - id: evidence.self.astra-audit-workload-units-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T16:55:31+07:00"
+    summary: Verified F05 and F08 at eb49c29 with 11 independent cases and 180 matching full resource-unit weeks on a 355-task snapshot. Full Go tests, vet, targeted race tests, 41 Ruby tests, offline ERB rendering, Chromium checks and MVP smoke including 439 Python tests and 58 Agent Kit checks passed. No deployment.
+    targets:
+      - kind: task
+        id: task.self.make-overlay-workload-unit-safe-and-complete

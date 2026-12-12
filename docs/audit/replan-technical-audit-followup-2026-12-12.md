@@ -126,3 +126,28 @@ remain supported. A change to an unrelated task can conservatively stop
 the operation. The digest does not cover private bindings or remote state.
 The local check cannot prevent changes while the remote request is in
 flight. Keep one operator at a time and verify drift after applying.
+
+## Workload Display Boundary
+
+F05 and F08 concern what a person can infer from Gantt and OpenProject.
+With the earlier code, one agent with 2 agent hours and 500,000 tokens
+could appear to need 500,002 agent hours. A dated demand could disappear
+when the task had no dates or all the working days were unavailable.
+
+With `eb49c29`, rows keep the exact unit and weekly overloads match on
+resource, unit and ISO week. The [Gantt profile](../spec/static-observability-dashboard.md)
+shows planned load for the visible days. The [overlay](../spec/openproject-overlay-strategy.md)
+uses remaining or reserved work over full weeks for outstanding overload.
+For example, 42 hours planned, 40 remaining and 24 hours of weekly capacity
+mean 16 hours of remaining overload. A dated demand can extend the axis
+without changing task dates. Positive load at known zero is excess, not
+zero percent. An unknown weekly limit cannot establish an overload.
+
+Eleven offline cases compared CLI workload, Gantt, overlay and the plugin.
+On the same 355-task snapshot, planned loads matched workload for all 180
+full resource-unit weeks. Previously two concurrent slot peaks disagreed
+because the chart counted days outside the configured working week.
+Neither tasks nor actuals changed in this comparison. Plugin checks used
+the Ruby loader, presenters and task template offline. Reading an older
+overlay cannot recover units or dates it lost. Regenerate the artifact and
+update the plugin before relying on these corrections in OpenProject.

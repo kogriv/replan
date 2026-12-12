@@ -10100,7 +10100,7 @@ tasks:
     title: Preserve workload units and dated demand in Gantt and OpenProject overlay
     description: Audit findings F05 and F08. Keep resource, unit and week distinct across the profile and overload highlights. Preserve demand-only windows, handle explicit zero capacity distinctly from unknown capacity, and retain demand when its workdays are unavailable. Compare workload, Gantt JSON, overlay and Ruby presenter on independent golden cases.
     type: implementation
-    tracking_status: in_progress
+    tracking_status: review_ready
     priority: 800
     assignee_hint:
       kind: resource
