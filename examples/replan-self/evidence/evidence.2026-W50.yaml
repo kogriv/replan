@@ -870,3 +870,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.make-overlay-workload-unit-safe-and-complete
+  - id: evidence.self.astra-audit-workload-units-accepted
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T17:01:50+07:00"
+    confidence: observed
+    summary: Maintainer accepted the verified workload profile corrections. Close without changing dates.
+    targets:
+      - kind: task
+        id: task.self.make-overlay-workload-unit-safe-and-complete
+  - id: evidence.self.astra-audit-demand-preview-start
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T17:02:14+07:00"
+    confidence: observed
+    summary: Maintainer authorized the demand preview and validation fix via the dedicated executor.
+    targets:
+      - kind: task
+        id: task.self.align-demand-preview-with-validation

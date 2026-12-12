@@ -1,0 +1,25 @@
+baseline:
+  id: baseline.2026-12-12.demand-preview
+  name: Enforce demand validation in preview and return valid JSON
+  scope: tasks
+  created_at: "2026-12-12T17:02:14+07:00"
+  approved_at: "2026-12-12T17:02:14+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.align-demand-preview-with-validation
+      priority: 500
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.align-demand-preview-with-validation.codex
+      task: task.self.align-demand-preview-with-validation
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 1
+  assumptions:
+    - Estimate one agent hour for shared demand invariants, safe numeric errors and regression tests across single and staged changes.
+  seal:
+    algorithm: sha256
+    digest: 01049fd6e9f3a24e20563cea10c6a7c0bd55749103bcf936cc75c0425efb8e94

@@ -10190,7 +10190,7 @@
           "raw": "Audit findings F05 and F08. Keep resource, unit and week distinct across the profile and overload highlights. Preserve demand-only windows, handle explicit zero capacity distinctly from unknown capacity, and retain demand when its workdays are unavailable. Compare workload, Gantt JSON, overlay and Ruby presenter on independent golden cases."
         },
         "status": {
-          "name": "Developed"
+          "name": "Closed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10204,7 +10204,7 @@
             "href": "/api/v3/work_packages/2452"
           },
           "status": {
-            "title": "Developed"
+            "title": "Closed"
           },
           "assignee": {
             "href": "/api/v3/users/101",
@@ -10219,7 +10219,7 @@
           "raw": "Audit findings F09. Use the same resulting-demand invariants in preview and apply, including batch and related staged updates. Return structured diagnostics without embedding non-finite numeric values. Verify dry-run and apply agree on refusals and neither writes invalid state."
         },
         "status": {
-          "name": "New"
+          "name": "In progress"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10233,7 +10233,7 @@
             "href": "/api/v3/work_packages/2453"
           },
           "status": {
-            "title": "New"
+            "title": "In progress"
           },
           "assignee": {
             "href": "/api/v3/users/101",

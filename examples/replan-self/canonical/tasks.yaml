@@ -10100,7 +10100,7 @@ tasks:
     title: Preserve workload units and dated demand in Gantt and OpenProject overlay
     description: Audit findings F05 and F08. Keep resource, unit and week distinct across the profile and overload highlights. Preserve demand-only windows, handle explicit zero capacity distinctly from unknown capacity, and retain demand when its workdays are unavailable. Compare workload, Gantt JSON, overlay and Ruby presenter on independent golden cases.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     priority: 800
     assignee_hint:
       kind: resource
@@ -10119,7 +10119,7 @@ tasks:
     title: Make demand previews enforce apply invariants and always return valid JSON
     description: Audit findings F09. Use the same resulting-demand invariants in preview and apply, including batch and related staged updates. Return structured diagnostics without embedding non-finite numeric values. Verify dry-run and apply agree on refusals and neither writes invalid state.
     type: implementation
-    tracking_status: not_started
+    tracking_status: in_progress
     priority: 500
     assignee_hint:
       kind: resource
@@ -10127,13 +10127,13 @@ tasks:
     resource_demands:
       - kind: resource_demand
         id: resource_demand.align-demand-preview-with-validation.codex
+    tags:
+      - astra-audit-v061
     source_refs:
       - source: openproject
         object_type: work_package
         object_id: "2453"
         url: https://op.example.internal/work_packages/2453
-    tags:
-      - astra-audit-v061
   - id: task.self.make-agent-kit-builds-repeatable
     title: Build reproducible Agent Kits from committed inputs
     description: Audit findings F10. Build from an exact committed tree, exclude stray checkout files, and normalize archive metadata. Compare archive contents and digests for both Linux targets and the Windows kit across varied checkout mtimes and umasks. Assess equivalent CI comparison and provenance without retagging or replacing existing releases.
