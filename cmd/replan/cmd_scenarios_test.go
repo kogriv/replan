@@ -117,6 +117,52 @@ func TestScenarioApplyFlagDryRunMatchesPositionalResult(t *testing.T) {
 	}
 }
 
+func TestScenarioDiffCurrentBase(t *testing.T) {
+	for _, format := range []string{"json", "markdown", "text"} {
+		t.Run(format, func(t *testing.T) {
+			diff := func(args ...string) string {
+				t.Helper()
+				stdout, stderr := tempOutputFiles(t)
+				cmd := []string{"scenario", "diff", "--project", "../../examples/small-team", "--format", format}
+				if code := run(append(cmd, args...), stdout, stderr); code != exitSuccess {
+					t.Fatalf("exit %d: %s %s", code, readFileString(t, stdout.Name()), readFileString(t, stderr.Name()))
+				}
+				return readFileString(t, stdout.Name())
+			}
+			const id = "scenario.ivan-unavailable-week-28"
+			got := diff(id)
+			if got != diff("--against", "current", id) || !strings.Contains(got, "current") || !strings.Contains(got, id) {
+				t.Fatalf("expected the same current plan diff: %s", got)
+			}
+		})
+	}
+}
+
+func TestScenarioDiffRejectsUnsupportedBase(t *testing.T) {
+	for _, format := range []string{"json", "markdown", "text"} {
+		for _, base := range []string{"", " ", " current", "curent", "baseline.2026-07-06.initial"} {
+			t.Run(format+"/"+base, func(t *testing.T) {
+				stdout, stderr := tempOutputFiles(t)
+				args := []string{"scenario", "diff", "scenario.ivan-unavailable-week-28", "--against=" + base, "--project", "../../examples/small-team", "--format", format}
+				code := run(args, stdout, stderr)
+				out := readFileString(t, stdout.Name())
+				const diagnostic = "unsupported_scenario_diff_base"
+				if code != exitInvalidUsage || !strings.Contains(out, diagnostic) || !strings.Contains(out, "--against current") {
+					t.Fatalf("exit %d: %s %s", code, out, readFileString(t, stderr.Name()))
+				}
+				if format == "json" {
+					env := readCLIEnvelope(t, stdout.Name())
+					if env.OK || string(env.Result) != "null" || len(env.Errors) != 1 || env.Errors[0].Code != diagnostic {
+						t.Fatalf("unexpected error envelope: %s", out)
+					}
+				} else if strings.Contains(out, "Scenario Diff:") || strings.Contains(out, "Scenario:") || strings.Contains(out, "Against:") || strings.Contains(out, "No load changes") {
+					t.Fatalf("rendered a diff: %s", out)
+				}
+			})
+		}
+	}
+}
+
 func TestScenarioDiffTaskJugglerCandidateRendersTaskChangesWithoutEmptyLoadTable(t *testing.T) {
 	diff := app.ScenarioDiffResult{
 		ScenarioID:   "scenario.taskjuggler.run-20261109",

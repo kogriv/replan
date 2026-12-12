@@ -62,6 +62,10 @@ func TestScenarioListShowDiffSmallTeamFixture(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Diff returned error: %v", err)
 	}
+	defaultDiff, err := service.Diff(context.Background(), app.ScenarioDiffRequest{ID: diff.ScenarioID, Week: "2026-W28"})
+	if err != nil || diff.Against != "current" || !reflect.DeepEqual(defaultDiff, diff) {
+		t.Fatalf("default diff differs from current: err=%v default=%+v current=%+v", err, defaultDiff, diff)
+	}
 	if len(diff.AffectedResources) != 1 || diff.AffectedResources[0] != "resource.human.ivan" {
 		t.Fatalf("unexpected affected resources: %#v", diff.AffectedResources)
 	}
@@ -889,6 +893,20 @@ func (l *singlePlanningLoad) LoadPlanning(ctx context.Context) (domain.Workspace
 		return domain.Workspace{}, []app.Diagnostic{{Code: "read_failed", Severity: "error"}}
 	}
 	return l.Store.LoadPlanning(ctx)
+}
+
+func TestScenarioDiffRejectsUnsupportedBase(t *testing.T) {
+	loader := &singlePlanningLoad{fail: true}
+	service := app.NewScenarioService(loader)
+	for _, base := range []string{" ", "current ", "curent", "baseline.2026-07-06.initial"} {
+		diff, err := service.Diff(context.Background(), app.ScenarioDiffRequest{ID: "scenario.ivan-unavailable-week-28", Against: base})
+		if !errors.Is(err, app.ErrValidationFailed) || len(diff.Errors) != 1 || diff.Errors[0].Code != "unsupported_scenario_diff_base" {
+			t.Fatalf("base %q: diff=%+v err=%v", base, diff, err)
+		}
+		if loader.calls != 0 || diff.Against != "" || len(diff.Changes)+len(diff.TaskChanges)+len(diff.WorkloadBefore)+len(diff.WorkloadAfter) != 0 {
+			t.Fatalf("base %q: loads=%d diff=%+v", base, loader.calls, diff)
+		}
+	}
 }
 
 func TestScenarioDiffUsesOnePlanningWorkspace(t *testing.T) {

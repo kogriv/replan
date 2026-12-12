@@ -86,7 +86,7 @@ func runScenarioDiff(args []string, stdout, stderr *os.File) int {
 	setCommandUsage(fs, "replan scenario diff (<scenario-id> | --scenario-id <id>) [flags]")
 	projectPath, format := addProjectFormatFlags(fs, "json")
 	scenarioID := fs.String("scenario-id", "", "scenario id; same as the positional argument")
-	against := fs.String("against", "current", "comparison base")
+	against := fs.String("against", "current", "comparison base (only current is supported)")
 	week := fs.String("week", "", "ISO week, for example 2026-W28")
 
 	positionalID, args := splitSinglePositional(args, fs)
@@ -100,6 +100,9 @@ func runScenarioDiff(args []string, stdout, stderr *os.File) int {
 
 	if *week != "" && !validISOWeek(*week) {
 		return printInvalidWeek(stdout, "scenario diff", *projectPath, *week)
+	}
+	if diagnostic := app.ValidateScenarioDiffBase(*against); diagnostic != nil {
+		return printPositionalUsageError(stdout, stderr, *format, fs.Name(), *projectPath, diagnostic.Code, diagnostic.Message)
 	}
 
 	lock, code := lockProjectCommand(stdout, stderr, projectWriteIntent{

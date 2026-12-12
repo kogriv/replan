@@ -1666,6 +1666,14 @@ replan scenario apply --project -p --bindings --format --scenario-id --actor --a
 `scenario list --format markdown|text` renders id, name, status and change
 count. `scenario show --format markdown|text` renders id, name, status,
 description and every change as target, field, previous value and new value.
+
+`scenario diff` compares the scenario with the current plan. Omitting
+`--against` is equivalent to `--against current`. Only the exact value
+`current` is supported. An explicit empty value, whitespace or a baseline ID
+returns `unsupported_scenario_diff_base` with exit code `8` before loading the
+project. JSON returns `result: null`. Markdown and text show the error without
+a diff.
+
 `scenario diff --format markdown|text` renders task changes as task id, title,
 field, current value and scenario value, sorted by task id then field. It says
 `No load changes` instead of rendering an empty workload table. JSON includes

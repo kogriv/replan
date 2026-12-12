@@ -25,8 +25,20 @@ type ScenarioShowRequest struct {
 
 type ScenarioDiffRequest struct {
 	ID      string
-	Against string
+	Against string // Empty defaults to current for service callers.
 	Week    string
+}
+
+// ValidateScenarioDiffBase checks an explicit comparison base.
+func ValidateScenarioDiffBase(base string) *Diagnostic {
+	if base == "current" {
+		return nil
+	}
+	return &Diagnostic{
+		Code:     "unsupported_scenario_diff_base",
+		Message:  fmt.Sprintf("scenario diff supports only --against current, got %q", base),
+		Severity: "error",
+	}
 }
 
 type ScenarioApplyRequest struct {
@@ -364,6 +376,12 @@ func linkedScenarioProposals(proposals []domain.Proposal, scenarioID string) []d
 }
 
 func (s ScenarioService) Diff(ctx context.Context, req ScenarioDiffRequest) (ScenarioDiffResult, error) {
+	if req.Against == "" {
+		req.Against = "current"
+	}
+	if diagnostic := ValidateScenarioDiffBase(req.Against); diagnostic != nil {
+		return ScenarioDiffResult{Errors: []Diagnostic{*diagnostic}}, ErrValidationFailed
+	}
 	ws, loadDiags := loadPlanningWorkspace(ctx, s.loader)
 	result := ScenarioDiffResult{
 		ScenarioID:        req.ID,
