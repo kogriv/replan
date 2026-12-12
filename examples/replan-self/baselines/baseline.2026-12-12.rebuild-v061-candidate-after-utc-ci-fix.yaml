@@ -1,0 +1,30 @@
+baseline:
+  id: baseline.2026-12-12.rebuild-v061-candidate-after-utc-ci-fix
+  name: Local post-CI release rebuild and native Windows verification
+  scope: tasks
+  created_at: "2026-12-12T13:00:55+07:00"
+  approved_at: "2026-12-12T13:00:55+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.rebuild-v061-candidate-after-utc-ci-fix
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.rebuild-v061-candidate-after-utc-ci-fix.codex
+      task: task.self.rebuild-v061-candidate-after-utc-ci-fix
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 0.35
+    - kind: resource_demand
+      id: resource_demand.rebuild-v061-candidate-after-utc-ci-fix.local-dev
+      task: task.self.rebuild-v061-candidate-after-utc-ci-fix
+      resource: resource.environment.local-dev
+      unit: concurrent_slots
+      planned_amount: 1
+  assumptions:
+    - Exact CI-green source, all nine archives local, fixture-only Windows verification; no tag or publication.
+  seal:
+    algorithm: sha256
+    digest: de8214ed523e3d8769e02c0a091a93cc4a5f0153394ecb58afc66dc5732f8bd1

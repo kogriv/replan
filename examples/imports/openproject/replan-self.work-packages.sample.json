@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 343,
-  "count": 343,
+  "total": 344,
+  "count": 344,
   "_embedded": {
     "elements": [
       {
@@ -4999,7 +4999,7 @@
           "raw": "Found on 2026-10-30 while gating the onboarding design: TestBindingsLayerUsageAndPrecedence/helper_setting_alone_has_no_effect compares two replan export json runs byte for byte, but the output carries exported_at with the current second, so the test fails whenever the two runs fall into different seconds. Compare the outputs without the export timestamp."
         },
         "status": {
-          "name": "Developed"
+          "name": "Closed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -5013,7 +5013,7 @@
             "href": "/api/v3/work_packages/2273"
           },
           "status": {
-            "title": "Developed"
+            "title": "Closed"
           },
           "assignee": {
             "href": "/api/v3/users/101",
@@ -9944,6 +9944,35 @@
           },
           "status": {
             "title": "Closed"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2444,
+        "subject": "Rebuild the v0.6.1 candidate after the UTC test fix",
+        "description": {
+          "raw": "Build and verify all six CLI and three Agent Kit archives for the exact CI-green source commit 5b49c01 through the delegated local build workflow. Verify the resulting Windows Agent Kit on the native Windows test stand with sanitized inputs. Keep all artifacts local. No tag, branch push, publication, consumer switch or product code changes."
+        },
+        "status": {
+          "name": "In progress"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2444"
+          },
+          "status": {
+            "title": "In progress"
           },
           "assignee": {
             "href": "/api/v3/users/101",

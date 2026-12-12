@@ -510,3 +510,28 @@ evidence:
     targets:
       - kind: task
         id: task.self.fix-flaky-bindings-precedence-test
+  - id: evidence.self.flaky-bindings-precedence-utc-accepted
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T12:59:12+07:00"
+    confidence: observed
+    summary: Maintainer accepted the UTC-only bindings test fix at 5b49c01528199bc9892c7826b628c468c226e9a1 with four green hosted CI jobs and approved the additional five measured CI minutes. Close the task without changing dates. No tag or publication.
+    targets:
+      - kind: task
+        id: task.self.fix-flaky-bindings-precedence-test
+  - id: evidence.self.rebuild-v061-after-utc-ci-fix-approval
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T13:00:34+07:00"
+    confidence: observed
+    summary: Maintainer authorized a local v0.6.1 rebuild on the exact CI-green 5b49c01 commit and native Windows Agent Kit verification. No tag, push or publication.
+    targets:
+      - kind: project
+        id: project.replan-self

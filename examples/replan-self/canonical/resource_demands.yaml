@@ -9530,7 +9530,7 @@ resource_demands:
     planned_amount: 0.25
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.fix-flaky-bindings-precedence-test.maintainer
     task_ref:
       kind: task
@@ -9558,7 +9558,7 @@ resource_demands:
     planned_amount: 1
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.fix-flaky-bindings-precedence-test.ci
     task_ref:
       kind: task
@@ -9572,7 +9572,7 @@ resource_demands:
     planned_amount: 10
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.fix-first-project-defects.agent
     task_ref:
       kind: task
@@ -20907,3 +20907,31 @@ resource_demands:
     remaining_amount: 0
     criticality: required
     status: consumed
+  - id: resource_demand.rebuild-v061-candidate-after-utc-ci-fix.codex
+    task_ref:
+      kind: task
+      id: task.self.rebuild-v061-candidate-after-utc-ci-fix
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 0.35
+    remaining_amount: 0.35
+    criticality: required
+    status: active
+  - id: resource_demand.rebuild-v061-candidate-after-utc-ci-fix.local-dev
+    task_ref:
+      kind: task
+      id: task.self.rebuild-v061-candidate-after-utc-ci-fix
+    resource_ref:
+      kind: resource
+      id: resource.environment.local-dev
+    resource_class: environment
+    role: local-dev
+    unit: concurrent_slots
+    planned_amount: 1
+    remaining_amount: 1
+    criticality: required
+    status: active

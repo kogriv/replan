@@ -5187,7 +5187,7 @@ tasks:
     title: Make the bindings precedence test independent of the clock
     description: 'Found on 2026-10-30 while gating the onboarding design: TestBindingsLayerUsageAndPrecedence/helper_setting_alone_has_no_effect compares two replan export json runs byte for byte, but the output carries exported_at with the current second, so the test fails whenever the two runs fall into different seconds. Compare the outputs without the export timestamp.'
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     planned_start: "2026-10-30"
     planned_finish: "2026-10-30"
     assignee_hint:
@@ -9954,3 +9954,21 @@ tasks:
         object_type: work_package
         object_id: "2443"
         url: https://op.example.internal/work_packages/2443
+  - id: task.self.rebuild-v061-candidate-after-utc-ci-fix
+    title: Rebuild the v0.6.1 candidate after the UTC test fix
+    description: Build and verify all six CLI and three Agent Kit archives for the exact CI-green source commit 5b49c01 through the delegated local build workflow. Verify the resulting Windows Agent Kit on the native Windows test stand with sanitized inputs. Keep all artifacts local. No tag, branch push, publication, consumer switch or product code changes.
+    type: implementation
+    tracking_status: in_progress
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.rebuild-v061-candidate-after-utc-ci-fix.codex
+      - kind: resource_demand
+        id: resource_demand.rebuild-v061-candidate-after-utc-ci-fix.local-dev
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2444"
+        url: https://op.example.internal/work_packages/2444
