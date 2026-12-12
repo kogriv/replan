@@ -192,17 +192,61 @@ reproducibility.
 
 ## Publish the GitHub release
 
-Pushing the tag and creating the release publish the version; they need the
-operator's go:
+### Prepare the complete download set locally
 
-```sh
-git push origin "$version"
-gh release create "$version" \
-  "$REPLAN_RELEASE_DIR"/replan_${version}_*.tar.gz \
-  "$REPLAN_RELEASE_DIR"/replan_${version}_*.zip \
-  "$REPLAN_RELEASE_DIR/SHA256SUMS" \
-  --verify-tag --generate-notes --title "RePlan $version"
+For releases with three kits, use the exact verified directories from
+[candidate verification](#verify-candidates-locally-before-publication).
+Use absolute paths and the final version label. Never put a combined kit
+manifest in the verifier's input directory: the verifier requires exactly
+three archives and their three sidecars there. Stage 11 files in a new
+directory, outside both inputs. Do not upload the individual sidecars.
+
+```bash
+set -euo pipefail
+assets=$(mktemp -d)
+cp "$REPLAN_RELEASE_DIR/SHA256SUMS" "$assets/"
+for os in linux darwin windows; do
+  ext=tar.gz
+  if [[ $os == windows ]]; then ext=zip; fi
+  for arch in amd64 arm64; do
+    name="replan_${version}_${os}_${arch}.$ext"
+    cp "$REPLAN_RELEASE_DIR/$name" "$assets/"
+  done
+done
+for suffix in linux-amd64.tar.gz linux-arm64.tar.gz windows-amd64.zip; do
+  name="replan-agent-kit-$version-$suffix"
+  cp "$REPLAN_AGENT_KIT_DIR/$name" "$assets/"
+  cat "$REPLAN_AGENT_KIT_DIR/$name.sha256" >> "$assets/AGENT-KIT-SHA256SUMS"
+done
+(cd "$assets" && sha256sum --check --strict SHA256SUMS AGENT-KIT-SHA256SUMS)
 ```
+
+### Tag and publication are separate decisions
+
+Only push the reviewed tag on explicit approval. This exposes the tag and
+starts Release build. It does not authorize creating a GitHub Release.
+Wait for the run on the exact commit, check its CLI manifest against
+`$assets/SHA256SUMS`, and review the provenance scope below. Stop on mismatch.
+
+After separate publication approval, use the reviewed staging directory.
+Check the repository, remote tag target and existing releases first. If a
+draft or release exists, inspect it instead of creating another or replacing
+its assets. For a new release:
+
+```bash
+set -euo pipefail
+files=("${assets:?}"/*)
+[[ ${#files[@]} == 11 ]]
+(cd "$assets" && sha256sum --check --strict SHA256SUMS AGENT-KIT-SHA256SUMS)
+gh release create "$version" "${files[@]}" --repo kogriv/replan \
+  --draft --verify-tag --generate-notes --title "RePlan $version"
+```
+
+Review the draft, including compatibility notes and the separate plugin
+rollout. Compare all names, sizes and digests before making it public.
+After publication, download the assets into a fresh directory, compare
+both manifests with the originals and verify all nine archive hashes.
+Verify the CLI attestation; do not claim kit attestations.
 
 Review the generated notes and all uploaded assets in GitHub before announcing
 the release.

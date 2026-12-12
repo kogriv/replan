@@ -188,6 +188,8 @@ Project-level entry points:
 - [`dev/release-process.md`](dev/release-process.md) — operator runbook for
   tagging, deterministic local release builds, verification and GitHub release
   publication.
+- [`dev/v0.6.2-release-plan.md`](dev/v0.6.2-release-plan.md) — proposed audit
+  maintenance release, candidate checks and separate plugin rollout.
 - [`dev/second-tracker-adapter-design.md`](dev/second-tracker-adapter-design.md)
   — approved GitHub Issues adapter design and file/live-input implementation status.
 - [`dev/local-web-view-design.md`](dev/local-web-view-design.md) — proposed
@@ -305,7 +307,8 @@ Project-level entry points:
   — review of both 2026-11-23 audits against the code with empirical checks:
   a verdict per finding, defects neither audit lists, and proposed tasks.
 - [`audit/replan-technical-audit-followup-2026-12-12.md`](audit/replan-technical-audit-followup-2026-12-12.md)
-  — remediation order and completion criteria for the independent v0.6.1 audit.
+  — accepted fixes, measurements, verification and remaining limits of the
+  independent v0.6.1 audit.
 - [`dev/next-product-slice-decision-2026-09-24.md`](dev/next-product-slice-decision-2026-09-24.md)
   — next product slice chosen from RePlan reports: fix what the state report
   says the operator should do next.

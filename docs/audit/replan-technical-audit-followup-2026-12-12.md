@@ -1,9 +1,37 @@
 # RePlan Technical Audit Follow-Up
 
 Date: 2026-12-12. Baselines: released `v0.6.1` at `5b49c01` and committed
-dogfood state at `ac82bbb`. The two trees have the same product code. This is
-the remediation plan, not a second audit and not the task source of truth.
-OpenProject and the RePlan dogfood plan own execution status.
+dogfood state at `ac82bbb`. The two trees have the same product code. This
+records the remediation decisions and their verification, not a second
+audit. OpenProject and the RePlan dogfood plan own execution status.
+
+## Closeout
+
+On 2026-12-12 the maintainer accepted the independent review and all eight
+fixes covering F01 through F11. The last product change was `f5748d23`.
+Acceptance concerns the reviewed source, not a deployed system. The
+[maintenance release plan](../dev/v0.6.2-release-plan.md) separates
+candidate checks, publication, consumer migration and plugin deployment.
+
+| Findings | Implementation | Estimated agent minutes | Recorded agent time (min:sec) |
+| --- | --- | ---: | ---: |
+| F01, F06 | `9587be5d` | 90 | 6:51 |
+| F02 | `cad389ef` | 60 | 10:25 |
+| F03, F04 | `a8d17347` | 90 | 16:48 |
+| F07 | `bbca76f0` | 90 | 12:19 |
+| F05, F08 | `eb49c29f` | 90 | 10:53 |
+| F09 | `ee7da506` | 60 | 13:01 |
+| F10 | `77ba0234`, `8db3bfe3` | 60 | 5:47 |
+| F11 | `f5748d23` | 15 | 3:07 |
+
+The eight verified task baselines total 555 minutes. Measured execution
+totals 79 min 10 s (14.3% of estimate), summed before rounding the rows.
+The separate independent review took 15 min 29 s against a 30-minute
+plan. These are executor times, not end-to-end elapsed time, operator
+review, independent local checks or quota burn. They do not by themselves
+justify a global estimate multiplier. Reproduce the comparison with
+`replan report estimates --project examples/replan-self --baseline <id>`
+for each task baseline and check the measured actuals for the audit.
 
 ## Operating Decision
 
@@ -29,12 +57,9 @@ release is implied by this plan.
 | F10 | `task.self.make-agent-kit-builds-repeatable` | Kits use committed inputs and repeatable packaging; compare both Linux targets and the Windows kit. Evaluate expanded provenance after stable hashes. |
 | F11 | `task.self.reject-unsupported-scenario-diff-base` | Unsupported comparisons fail explicitly; the implicit and explicit current base agree. |
 
-Start with F01/F06. The other packages are unscheduled, with preliminary
-effort placeholders only because the task tool requires a demand. Re-estimate
-and review each package before starting it; do not infer task dates or promise
-a release from the table. The eventual order between lower-priority items can
-change based on operating impact. The audit's unverified crash-durability,
-decision drift and overlay delivery concerns are not implementation approvals.
+The table records the agreed order, not a release schedule. The audit's
+unverified crash-durability, decision drift and overlay delivery concerns
+remain separate questions, not implementation approvals.
 
 ## First Change Boundary
 
@@ -51,8 +76,8 @@ pending journals, flag order and real read output in tests.
 Verification on `9587be5`: focused race tests, the full Go race suite,
 Windows amd64 CLI test binary cross-compilation, and MVP smoke passed with
 Go 1.27.5. Windows runtime and live integration were not part of this check.
-The maintainer accepted the first task. Keep the operating limits above until the
-separate write-back and retry tasks are addressed.
+The later write-back and retry fixes are described below. Keep the operating
+limits above for installations that still use the audited release.
 
 ## Acceptance Retry Boundary
 
