@@ -50,5 +50,15 @@ pending journals, flag order and real read output in tests.
 Verification on `9587be5`: focused race tests, the full Go race suite,
 Windows amd64 CLI test binary cross-compilation, and MVP smoke passed with
 Go 1.27.5. Windows runtime and live integration were not part of this check.
-The first task awaits acceptance. Keep the operating limits above until the
+The maintainer accepted the first task. Keep the operating limits above until the
 separate write-back and retry tasks are addressed.
+
+## Acceptance Retry Boundary
+
+F02 covers interrupted acceptance of one task, not simultaneous writers.
+Reuse the original decision and its time on retry. Verify the task, actor,
+demand, amount, evidence and measured CI runs before skipping a recorded
+effect. Conflicting inputs must stop the operation before additional writes.
+Exercise interruption after CI, after review, during demand closure and
+after the status transition. Check both the number and the total amount of
+recorded charges, including when the caller supplied no timestamp.

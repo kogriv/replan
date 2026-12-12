@@ -1,0 +1,25 @@
+baseline:
+  id: baseline.2026-12-12.acceptance-resume
+  name: Idempotent task acceptance after interruption
+  scope: tasks
+  created_at: "2026-12-12T15:01:58+07:00"
+  approved_at: "2026-12-12T15:01:58+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.make-acceptance-resume-idempotent
+      priority: 800
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.make-acceptance-resume-idempotent.codex
+      task: task.self.make-acceptance-resume-idempotent
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 1
+  assumptions:
+    - One agent hour for acceptance resume and focused tests, independent of source system write-back hardening.
+  seal:
+    algorithm: sha256
+    digest: 3bd6cf4b362abab3c83311ccd4e5cf59cc990e2b1985b8adddfcd8ec9a5ad398

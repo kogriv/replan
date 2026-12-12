@@ -684,3 +684,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.make-project-lock-follow-parsed-command
+  - id: evidence.self.astra-audit-lock-accepted
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T15:01:36+07:00"
+    confidence: observed
+    summary: Maintainer accepted the parsed CLI locking and consistent planning reads fix. Close the task without changing dates.
+    targets:
+      - kind: task
+        id: task.self.make-project-lock-follow-parsed-command
+  - id: evidence.self.astra-audit-acceptance-start
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T15:02:11+07:00"
+    confidence: observed
+    summary: Maintainer authorized the acceptance resume fix via the dedicated executor.
+    targets:
+      - kind: task
+        id: task.self.make-acceptance-resume-idempotent
