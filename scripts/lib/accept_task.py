@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 from platform_compat import (
@@ -21,6 +22,7 @@ from openproject_http import Settings
 
 COMMAND = "accept-task"
 REASON = "Task accepted by the operator"
+DECISION_MARKER = "\nRePlan acceptance v1: "
 TERMINAL_DEMAND_STATUSES = {"consumed", "released", "cancelled", "superseded"}
 
 
@@ -184,13 +186,128 @@ def action_for(command, number, name, reason, **extra):
     return step(number, name, "would_run", reason, command, **extra)
 
 
+def conflict(message):
+    refuse("acceptance_conflict", message, helper_envelope.EXIT["attention"],
+           kind="evidence", target_id=evidence_id)
+
+
+def ref(kind, identifier):
+    return {"kind": kind, "id": identifier}
+
+
+def read_decision():
+    matches = [item for item in evidence_items if item.get("id") == evidence_id]
+    target = ref("task", task_id)
+    if len(matches) > 1:
+        conflict("Multiple evidence records have this acceptance id")
+    external = not matches and tracking_status == "accepted"
+    for item in evidence_items:
+        if item.get("id") == evidence_id or item.get("subtype") != "operator_acceptance":
+            continue
+        if external and DECISION_MARKER not in str(item.get("summary", "")):
+            continue
+        if target in (item.get("targets") or []):
+            conflict("Another acceptance decision already targets this task")
+    if not matches:
+        return None, {}
+    decision = matches[0]
+    expected = {"type": "decision", "subtype": "operator_acceptance", "source": "chat",
+                "confidence": "observed", "targets": [target], "actor_ref": ref("actor", accepted_by)}
+    for key, value in expected.items():
+        if decision.get(key) != value:
+            conflict(f"Acceptance evidence has a different or missing {key}")
+    observed = decision.get("observed_at")
+    if not isinstance(observed, str) or not observed or (accept_at and observed != accept_at):
+        conflict("Missing or conflicting acceptance timestamp")
+    stored = decision.get("summary")
+    if not isinstance(stored, str):
+        conflict("Missing acceptance summary")
+    if DECISION_MARKER not in stored:
+        return decision, {}
+    try:
+        details = json.loads(stored.rsplit(DECISION_MARKER, 1)[1])
+    except ValueError:
+        conflict("Unreadable acceptance details")
+    if (not isinstance(details, dict) or not isinstance(details.get("recorder"), str)
+            or details["recorder"] not in actor_ids):
+        conflict("Incomplete acceptance details")
+    return decision, details
+
+
+def consumption(demand, amount, measurement):
+    if (demand.get("task_ref") != ref("task", task_id)
+            or demand["resource_ref"].get("kind") != "resource"
+            or sum(item.get("id") == demand["id"] for item in demands) != 1):
+        conflict("Invalid or ambiguous consumption demand")
+    return {"demand": demand["id"], "resource": demand["resource_ref"]["id"],
+            "amount": display_amount(amount), "unit": demand["unit"], "measurement": measurement}
+
+
+def acceptance_date():
+    config = load_yaml(os.path.join(project, ".replan", "project.yaml"))
+    timezone = config["project"].get("timezone")
+    try:
+        local = accepted_time.astimezone(ZoneInfo(timezone)) if timezone else accepted_time
+    except ZoneInfoNotFoundError:
+        # Some agent kits have Go's embedded timezone data only.
+        return None
+    return local.date().isoformat()
+
+
+def recorded_consumptions(effects):
+    """Resolve both id collisions and evidence-linked effects before planning writes."""
+    expected = {effect["demand"]: effect for effect in effects}
+    ids = {actual_id(task_id, effect["resource"], accept_at): effect["demand"] for effect in effects}
+    if len(ids) != len(effects) or len(expected) != len(effects):
+        conflict("Acceptance consumptions would collide")
+    if evidence_exists and not details and tracking_status == "review_ready" and not ci_minutes and not ci_run_ids:
+        conflict("Legacy evidence cannot establish whether stated CI is still owed")
+    status_date = acceptance_date() if evidence_exists and effects else None
+    found = {}
+    for item in actual_items:
+        identifier = item.get("id")
+        refs = item.get("evidence_refs") or []
+        demand = (item.get("demand_ref") or {}).get("id")
+        linked = any(entry.get("id") == evidence_id for entry in refs if isinstance(entry, dict))
+        same_event = demand in expected and item.get("occurred_at") == accept_at
+        if not (linked or identifier in ids or same_event):
+            continue
+        if (not evidence_exists or not identifier or demand not in expected or demand in found
+                or ids.get(identifier, demand) != demand):
+            conflict(f"Unexpected or ambiguous acceptance actual {identifier}")
+        effect = expected[demand]
+        fields = {
+            "type": "work_consumed", "task_ref": ref("task", task_id),
+            "demand_ref": ref("resource_demand", demand), "resource_ref": ref("resource", effect["resource"]),
+            "evidence_refs": [ref("evidence", evidence_id)], "occurred_at": accept_at,
+            "unit": effect["unit"], "measurement": effect["measurement"], "amount": float(effect["amount"]),
+        }
+        if decision_recorder:
+            fields["accepted_by"] = ref("actor", decision_recorder)
+        if any(key in item for key in ("corrects_ref", "corrected_amount", "corrected_status_date")):
+            conflict(f"Unexpected correction fields on {identifier}")
+        if status_date:
+            fields["status_date"] = status_date
+        for key, value in fields.items():
+            if item.get(key) != value or isinstance(item.get(key), bool):
+                conflict(f"Acceptance actual {identifier} conflicts on {key}")
+        found[demand] = identifier
+    for item in actual_items:
+        if (item.get("corrects_ref") or {}).get("id") in found.values():
+            conflict("Acceptance consumption has a correction and needs manual review")
+    if len(set(found.values())) != len(found):
+        conflict("Acceptance consumptions share an actual id")
+    if evidence_exists and len(found) != len(expected) and (not details or tracking_status == "accepted"):
+        conflict("Cannot infer missing consumption from legacy or completed acceptance")
+    return found
+
+
 project = os.path.abspath(os.environ["REPLAN_PROJECT"])
 task_id = os.environ["REPLAN_TASK"].strip()
 accepted_by = os.environ["REPLAN_ACCEPTED_BY"].strip()
 recorder = os.environ.get("REPLAN_ACTOR", "").strip()
 summary = os.environ["REPLAN_ACCEPT_SUMMARY"].strip()
-accept_at = os.environ.get("REPLAN_ACCEPT_AT", "").strip() or datetime.now().astimezone().isoformat(timespec="seconds")
-parse_rfc3339(accept_at)
+accept_at = os.environ.get("REPLAN_ACCEPT_AT", "").strip()
 ci_minutes = parse_amount(os.environ.get("REPLAN_ACCEPT_CI_MINUTES", "0").strip() or "0")
 ci_runs_text = os.environ.get("REPLAN_ACCEPT_CI_RUNS", "").strip()
 ci_run_ids = [value.strip() for value in ci_runs_text.split(",") if value.strip()]
@@ -246,13 +363,21 @@ if tracking_status not in {"review_ready", "accepted"}:
     )
 
 evidence_items = documents(os.path.join(project, "evidence"), "evidence")
-evidence_exists = any(item.get("id") == evidence_id for item in evidence_items)
+decision, details = read_decision()
+evidence_exists = decision is not None
+accept_at = decision["observed_at"] if evidence_exists else accept_at or datetime.now().astimezone().isoformat(timespec="seconds")
+accepted_time = parse_rfc3339(accept_at)
+decision_recorder = recorder or details.get("recorder", "")
 actual_items = documents(os.path.join(project, "actuals"), "actuals")
 task_demands = [item for item in demands if (item.get("task_ref") or {}).get("id") == task_id]
 active_task_demands = [item for item in task_demands if item.get("status", "active") not in TERMINAL_DEMAND_STATUSES]
 
 github_minutes_result = None
+if details and details.get("runs") != ci_run_ids:
+    conflict("CI run ids differ from the recorded acceptance")
 if ci_run_ids:
+    if len(set(ci_run_ids)) != len(ci_run_ids):
+        conflict("Duplicate CI run ids")
     minutes_helper = shell_script_command(os.path.join(args.root_dir, "scripts", "github-actions-run-minutes.sh"))
     minutes_command = list(minutes_helper)
     repository = os.environ.get("REPLAN_GITHUB_REPOSITORY", "").strip()
@@ -261,7 +386,10 @@ if ci_run_ids:
     for run_id in ci_run_ids:
         minutes_command.extend(["--run", run_id])
     github_minutes_result = preflight_json(minutes_command)
-    ci_minutes = float((github_minutes_result.get("totals") or {}).get("billable_minutes", 0))
+    runs = github_minutes_result.get("runs") or []
+    if [str(run.get("id")) for run in runs] != ci_run_ids:
+        conflict("Measured GitHub Actions run ids differ from the requested runs")
+    ci_minutes = parse_amount(str((github_minutes_result.get("totals") or {}).get("billable_minutes")))
 
 ci_demands = [item for item in task_demands if item.get("unit") == "ci_minutes"]
 if ci_minutes and len(ci_demands) != 1:
@@ -274,6 +402,10 @@ review_demand = None
 review_resource_id = ""
 review_amount = 0
 if review_minutes > 0:
+    if not review_demand_override and details.get("review"):
+        if not isinstance(details["review"], dict):
+            conflict("Invalid recorded review demand")
+        review_demand_override = details["review"].get("demand")
     if review_demand_override:
         review_demand = next((item for item in task_demands if item.get("id") == review_demand_override), None)
         if review_demand is None:
@@ -285,9 +417,8 @@ if review_minutes > 0:
             )
     else:
         review_choice_demands = active_task_demands
-        if tracking_status == "accepted" and evidence_exists:
-            # A successful first run closes every demand. Reuse the same
-            # deterministic choice on a rerun so its actual can be found.
+        if evidence_exists or tracking_status == "accepted":
+            # Legacy evidence can predate some or all demand closures.
             review_choice_demands = task_demands
         linked_ids = set()
         actor_resource_id = (actor.get("resource_ref") or {}).get("id", "")
@@ -352,6 +483,25 @@ if review_minutes > 0:
 if evidence_sentences:
     summary = " ".join([summary, *evidence_sentences])
 
+ci_effect = consumption(ci_demands[0], ci_minutes, "measured" if ci_run_ids else "stated") if ci_minutes else None
+review_effect = consumption(review_demand, review_amount, "stated") if review_minutes else None
+if not evidence_exists or details:
+    # Keep the decision in the same atomic evidence write, including the
+    # selections needed when a later invocation sees only closed demands.
+    identity = {
+        "task": task_id, "evidence": evidence_id, "at": accept_at, "by": accepted_by,
+        "recorder": decision_recorder or accepted_by, "ci": ci_effect, "review": review_effect,
+        "ci_minutes": ci_minutes, "review_minutes": review_minutes, "runs": ci_run_ids,
+    }
+    if ci_run_ids:
+        identity["repository_sha256"] = hashlib.sha256(github_minutes_result["repository"].encode()).hexdigest()
+    summary += DECISION_MARKER + json.dumps(identity, sort_keys=True, separators=(",", ":"))
+if evidence_exists and decision["summary"] != summary:
+    conflict("Acceptance decision differs from the recorded summary, actors, demands or amounts")
+recorded = {}
+if evidence_exists or tracking_status != "accepted":
+    recorded = recorded_consumptions([effect for effect in (ci_effect, review_effect) if effect])
+
 settings = Settings.from_env(root_dir=args.root_dir)
 token_missing = not settings.token
 if mode == "apply" and token_missing:
@@ -366,7 +516,7 @@ toolkit = shell_script_command(toolkit_path)
 overlay_build = shell_script_command(overlay_build_path)
 overlay_publish = shell_script_command(overlay_publish_path)
 base = [args.replan_bin]
-common_actual = ["--evidence", evidence_id, "--actor", recorder or accepted_by, "--occurred-at", accept_at, "--format", "json"]
+common_actual = ["--evidence", evidence_id, "--actor", decision_recorder or accepted_by, "--occurred-at", accept_at, "--format", "json"]
 
 evidence_command = base + [
     "evidence", "add", "--project", project, "--id", evidence_id,
@@ -399,7 +549,8 @@ else:
         "--measurement", "measured" if ci_run_ids else "stated",
         *common_actual, "--apply",
     ]
-    if any(item.get("id") == ci_actual_id for item in actual_items):
+    if ci_demand["id"] in recorded:
+        ci_actual_id = recorded[ci_demand["id"]]
         planned.append(step(2, "record_ci_minutes", "already_done", f"actual {ci_actual_id} already exists", ci_command, actual_id=ci_actual_id, source="measured" if ci_run_ids else "stated", ci_minutes=ci_minutes, run_ids=ci_run_ids))
     else:
         item = action_for(ci_command, 2, "record_ci_minutes", "nonzero CI consumption has not been recorded", demand_id=ci_demand["id"], actual_id=ci_actual_id, source="measured" if ci_run_ids else "stated", ci_minutes=ci_minutes, run_ids=ci_run_ids)
@@ -410,7 +561,7 @@ review_actual_id = ""
 if review_minutes == 0:
     planned.append(step(2.5, "record_review_minutes", "skipped", "REPLAN_ACCEPT_REVIEW_MINUTES is 0", review_minutes=0))
 else:
-    review_actual_id = actual_id(task_id, review_resource_id, accept_at)
+    review_actual_id = recorded.get(review_demand["id"], actual_id(task_id, review_resource_id, accept_at))
     review_command = base + [
         "actual", "add-consumption", "--project", project, "--task", task_id,
         "--demand", review_demand["id"], "--resource", review_resource_id,
@@ -423,7 +574,7 @@ else:
         "review_minutes": review_minutes, "amount": review_amount,
         "unit": review_demand["unit"], "resource_id": review_resource_id,
     }
-    if any(item.get("id") == review_actual_id for item in actual_items):
+    if review_demand["id"] in recorded:
         planned.append(step(2.5, "record_review_minutes", "already_done", f"actual {review_actual_id} already exists", review_command, **review_extra))
     else:
         item = action_for(review_command, 2.5, "record_review_minutes", "stated review time has not been recorded", **review_extra)

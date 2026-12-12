@@ -10,7 +10,7 @@
 #   REPLAN_ACTOR                            default empty; required under apply
 #   REPLAN_ACCEPT_SUMMARY                   required
 #   REPLAN_ACCEPT_EVIDENCE_ID               default evidence.<namespace>.accept-<task-slug>
-#   REPLAN_ACCEPT_AT                        default now as RFC3339 with offset
+#   REPLAN_ACCEPT_AT                        default recorded decision time, otherwise now (RFC3339 with offset)
 #   REPLAN_ACCEPT_CI_MINUTES                default 0
 #   REPLAN_ACCEPT_CI_RUNS                   default empty; comma-separated GitHub Actions run ids
 #   REPLAN_ACCEPT_REVIEW_MINUTES            default 0
@@ -45,6 +45,8 @@
 # and the REPLAN_ACCEPT_* settings describe one acceptance, so they are read
 # from the process environment only, never from .env.local. The helper
 # prints the shared JSON helper envelope and accepts no arguments.
+# Retry with the same decision settings. The evidence fixes the original
+# time and consumption choices. Inspect acceptance_conflict before retrying.
 # Steps 1-5 keep their original evidence/actual/status order; step 2.5 records
 # stated reviewer time without renumbering existing consumers. Step 6 records
 # the actual window, 7 updates OpenProject dates, 8 suggests dependencies, 9

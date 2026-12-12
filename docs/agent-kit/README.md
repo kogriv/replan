@@ -1038,7 +1038,8 @@ Optional acceptance settings are:
 
 - `REPLAN_ACCEPT_EVIDENCE_ID`, default
   `evidence.<namespace>.accept-<task-slug>`;
-- `REPLAN_ACCEPT_AT`, default the current RFC3339 time with an offset. UTC is
+- `REPLAN_ACCEPT_AT`, default the recorded decision time on retry and the
+  current RFC3339 time with an offset on first use. UTC is
   fine: RePlan derives acceptance and consumption dates in the project's time
   zone;
 - `REPLAN_ACCEPT_CI_MINUTES`, default `0`, for a stated CI amount;
@@ -1096,6 +1097,32 @@ write, the envelope exits 7 and includes
 and continue. New dependency proposal ids appear in `new_proposal_ids` and in
 `operator_next_steps`, with the separate `replan proposal accept ... --apply`
 review command.
+
+#### Resume an interrupted acceptance
+
+Repeat the original settings, including the summary, accepting actor, recorder
+on apply, amounts and any CI run ids in their original order. You can leave
+`REPLAN_ACCEPT_AT` unset across processes. If supplied, it must match the
+stored timestamp exactly. Preview before applying again. The helper rechecks
+measured runs, so the same repository and read access are still needed.
+
+Step 1 appends a versioned JSON line to the decision summary. It records
+the original time, actors, task, evidence id, amounts and selected resources
+and demands. This lets a retry find the reviewer even midway through demand
+closure. Keep that line intact and supply only your original summary as
+`REPLAN_ACCEPT_SUMMARY`. The helper checks the evidence and actual contents
+even when an actual id matches. A single matching consumption with a
+different id counts as recorded.
+
+On `acceptance_conflict` (exit 11), inspect the decision and `replan actual
+list --project <path> --task <id> --format json` before proceeding. Changed
+inputs, duplicate or corrected consumptions and conflicting refs need review.
+Do not choose another evidence id to retry. Older decisions lack the JSON
+line and did not record stated CI minutes. The helper will not add missing
+consumption from those decisions or infer zero stated CI for an unfinished
+task. Reconcile ambiguous legacy records manually. Already accepted tasks
+without this helper's decision remain a no-op. Run one acceptance at a time
+for a task because the individual CLI writes do not lock the entire chain.
 
 ### Review a backlog of proposals
 

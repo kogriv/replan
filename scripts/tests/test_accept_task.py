@@ -8,6 +8,7 @@ import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import yaml
 
@@ -157,6 +158,7 @@ class AcceptTaskTest(unittest.TestCase):
             "REPLAN_ACTOR": "actor.human.operator",
             "REPLAN_ACCEPT_SUMMARY": "Operator accepted the completed task.",
             "REPLAN_ACCEPT_AT": "2026-10-26T12:00:00+07:00",
+            "REPLAN_ACCEPT_EVIDENCE_ID": "",
             "REPLAN_ACCEPT_CI_MINUTES": "",
             "REPLAN_ACCEPT_CI_RUNS": "",
             "REPLAN_ACCEPT_REVIEW_MINUTES": "",
@@ -346,30 +348,207 @@ else:
         self.assertEqual(next(item for item in third["actions"] if item["step"] == 7)["state"], "applied")
         self.assertEqual((OpenProjectHandler.start_date, OpenProjectHandler.due_date), ("2026-10-26", "2026-10-26"))
 
-    def test_partial_apply_resumes_from_project_state(self):
+    def interrupt_acceptance(self, command, **settings):
         proxy = os.path.join(self.temp.name, "replan-proxy.py")
-        sentinel = os.path.join(self.temp.name, "failed-once")
         with open(proxy, "w", encoding="utf-8") as stream:
             stream.write("""#!/usr/bin/env python3
 import json, os, sys
 args = sys.argv[1:]
-if '--apply' in args and args[:2] == ['actual', 'set-remaining'] and args[args.index('--project') + 1] == os.environ['REPLAN_PROJECT'] and not os.path.exists(os.environ['FAIL_SENTINEL']):
-    open(os.environ['FAIL_SENTINEL'], 'w').close()
-    print(json.dumps({'ok': False, 'command': 'actual set-remaining', 'errors': [{'code': 'injected_failure', 'message': 'injected middle failure'}]}))
+if ('--apply' in args and args[args.index('--project') + 1] == os.environ['REPLAN_PROJECT']
+        and os.environ['FAIL_COMMAND'] in ' '.join(args)):
+    print(json.dumps({'ok': False, 'errors': [{'code': 'injected_failure', 'message': 'injected middle failure'}]}))
     raise SystemExit(2)
 os.execv(os.environ['REAL_REPLAN'], [os.environ['REAL_REPLAN'], *args])
 """)
         os.chmod(proxy, os.stat(proxy).st_mode | stat.S_IXUSR)
-        env = self.environment(REPLAN_BIN=proxy, REAL_REPLAN=os.environ["REPLAN_BIN"], FAIL_SENTINEL=sentinel)
-        proc, out = self.run_helper(apply=True, env=env)
+        self.prepare_ci_demand()
+        demands_path = Path(self.project, "canonical", "resource_demands.yaml")
+        demands = load_yaml(demands_path)
+        human = next(d for d in demands["resource_demands"] if d["id"].endswith(".implementer"))
+        human["resource_ref"]["id"] = "resource.human.operator"
+        dump_yaml(demands_path, demands)
+        env = self.environment(REPLAN_ACCEPT_CI_MINUTES="12", REPLAN_ACCEPT_REVIEW_MINUTES="45")
+        env.update(settings)
+        env.pop("REPLAN_ACCEPT_AT")
+        # Give each helper process a deterministic default clock without
+        # introducing a production setting or depending on test duration.
+        Path(self.temp.name, "sitecustomize.py").write_text("""import datetime, os
+class Clock(datetime.datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls.fromisoformat(os.environ["TEST_NOW"]).astimezone(tz)
+datetime.datetime = Clock
+""")
+        env.update(PYTHONPATH=self.temp.name, TZ="UTC0", TEST_NOW="2026-10-26T05:00:00+00:00")
+        proc, out = self.run_helper(apply=True, env=dict(
+            env, REPLAN_BIN=proxy, REAL_REPLAN=env["REPLAN_BIN"], FAIL_COMMAND=command))
         self.assertEqual(proc.returncode, 7, out)
-        self.assertTrue(out["applied_so_far"], out)
-        self.assertEqual(out["failed_step"]["step"], 3)
+        self.assertEqual(out["error_codes"], ["injected_failure"])
+        env["TEST_NOW"] = "2026-10-29T10:00:00+00:00"
+        return env, out
 
-        proc, resumed = self.run_helper(apply=True, env=env)
-        self.assertEqual(proc.returncode, 0, resumed)
-        task = next(item for item in load_yaml(os.path.join(self.project, "canonical", "tasks.yaml"))["tasks"] if item["id"] == "task.op.1234")
-        self.assertEqual(task["tracking_status"], "accepted")
+    def acceptance_totals(self, at):
+        result = json.loads(subprocess.check_output([
+            os.environ["REPLAN_BIN"], "actual", "list", "--project", self.project,
+            "--task", "task.op.1234", "--format", "json",
+        ]))["result"]
+        totals = {}
+        for item in result["actuals"]:
+            if item["type"] != "work_consumed":
+                continue
+            self.assertEqual(item["occurred_at"], at)
+            count, amount = totals.get(item["unit"], (0, 0))
+            totals[item["unit"]] = (count + 1, amount + item.get("corrected_to", item["amount"]))
+        return totals
+
+    def check_resume(self, command, failed_step):
+        env, partial = self.interrupt_acceptance(command)
+        self.assertEqual(partial["failed_step"]["step"], failed_step)
+        if failed_step == 4:
+            closed = [item["demand_id"] for item in partial["applied_so_far"] if item["step"] == 4]
+            self.assertIn("resource_demand.task-op-1234.implementer", closed)
+        at = self.acceptance_file("evidence")[1]["observed_at"]
+        self.assertEqual(at, "2026-10-26T05:00:00+00:00")
+        expected = {"ci_minutes": (1, 12), "hours": (1, 0.75)}
+        before = {"ci_minutes": (1, 12)} if failed_step == 2.5 else expected
+        self.assertEqual(self.acceptance_totals(at), before)
+        proc, preview = self.run_helper(env=env)
+        self.assertEqual(proc.returncode, 0, preview)
+        self.assertEqual(preview["accept_at"], at)
+        self.assertEqual(self.acceptance_totals(at), before)
+        for first in (True, False):
+            proc, resumed = self.run_helper(apply=True, env=env)
+            self.assertEqual(proc.returncode, 0, resumed)
+            self.assertEqual(resumed["accept_at"], at)
+            self.assertEqual(resumed["no_op"], not first)
+            self.assertEqual(self.acceptance_totals(at), expected)
+            tasks = load_yaml(Path(self.project, "canonical", "tasks.yaml"))["tasks"]
+            task = next(item for item in tasks if item["id"] == "task.op.1234")
+            self.assertEqual(task["tracking_status"], "accepted")
+            for action in resumed["actions"]:
+                argv = action.get("command", [])
+                if "--occurred-at" in argv:
+                    self.assertEqual(argv[argv.index("--occurred-at") + 1], at)
+
+    def test_resume_after_ci(self):
+        self.check_resume("--amount 0.75", 2.5)
+
+    def test_resume_after_review(self):
+        self.check_resume("actual set-remaining", 3)
+
+    def test_resume_during_close_after_review_demand_closed(self):
+        self.check_resume("actual close-demand --project " + self.project +
+                          " --demand resource_demand.task-op-1234.openai-quota", 4)
+
+    def test_resume_after_accepted_status(self):
+        self.check_resume("task record-actual-window", 6)
+
+    def acceptance_file(self, key):
+        for path in Path(self.project, key).glob("*.yaml"):
+            for item in load_yaml(path)[key]:
+                if item["id"] == "evidence.op.accept-1234" or item.get("unit") == "ci_minutes":
+                    return path, item
+        self.fail(f"Missing {key}")
+
+    def assert_conflict(self, env):
+        def snapshot():
+            return {p: p.read_bytes() for p in Path(self.project).rglob("*") if p.is_file()}
+
+        before = snapshot()
+        proc, out = self.run_helper(apply=True, env=env)
+        self.assertEqual(proc.returncode, 11, out)
+        self.assertEqual(out["error_codes"], ["acceptance_conflict"])
+        self.assertEqual(snapshot(), before)
+        self.assertEqual(OpenProjectHandler.lock_version, 3)
+
+    def test_conflicting_decision_or_actual_refused_before_writes(self):
+        env, _ = self.interrupt_acceptance("--amount 0.75")
+        for key, value in {
+            "REPLAN_ACCEPT_AT": "2024-01-01T00:00:00Z", "REPLAN_ACCEPTED_BY": "actor.human.ivan",
+            "REPLAN_ACCEPT_SUMMARY": "Different decision", "REPLAN_ACCEPT_EVIDENCE_ID": "evidence.other",
+            "REPLAN_ACCEPT_CI_MINUTES": "13", "REPLAN_ACCEPT_REVIEW_MINUTES": "0",
+            "REPLAN_ACTOR": "actor.human.ivan",
+        }.items():
+            with self.subTest(key=key):
+                self.assert_conflict(dict(env, **{key: value}))
+        self.assert_conflict(dict(env, REPLAN_ACCEPT_REVIEW_MINUTES="45.1"))
+        for key, changes in (
+            ("evidence", [{"targets": [{"kind": "task", "id": "task.offline.repair-pump"}]},
+                          {"subtype": "different"}, {"actor_ref": None}]),
+            ("actuals", [{"amount": 13}, {"unit": "hours"}, {"measurement": "measured"},
+                         {"type": "correction"}, {"occurred_at": "2024-01-01T00:00:00Z"},
+                         {"evidence_refs": [{"kind": "evidence", "id": "evidence.other"}]},
+                         {"task_ref": {"kind": "task", "id": "task.offline.repair-pump"}},
+                         {"demand_ref": {"kind": "resource_demand", "id": "resource_demand.other"}},
+                         {"resource_ref": {"kind": "resource", "id": "resource.human.ivan"}}]),
+        ):
+            path, original = self.acceptance_file(key)
+            saved = path.read_bytes()
+            for change in changes:
+                with self.subTest(change=change):
+                    dump_yaml(path, {key: [dict(original, **change)]})
+                    self.assert_conflict(env)
+            path.write_bytes(saved)
+
+    def test_alternate_actual_id_and_duplicate(self):
+        env, _ = self.interrupt_acceptance("--amount 0.75")
+        path, actual = self.acceptance_file("actuals")
+        alternate = dict(actual, id="actual.other-id")
+        dump_yaml(path, {"actuals": [actual, alternate]})
+        self.assert_conflict(env)
+        dump_yaml(path, {"actuals": [alternate]})
+        proc, preview = self.run_helper(env=env)
+        self.assertEqual(proc.returncode, 0, preview)
+        ci = next(item for item in preview["actions"] if item["step"] == 2)
+        self.assertEqual((ci["state"], ci["actual_id"]), ("already_done", alternate["id"]))
+
+    def test_review_demand_and_recorded_review_amount_must_match(self):
+        env, _ = self.interrupt_acceptance("actual set-remaining")
+        path = Path(self.project, "canonical", "resource_demands.yaml")
+        demands = load_yaml(path)
+        human = next(d for d in demands["resource_demands"] if d["id"].endswith(".implementer"))
+        other = dict(human, id="resource_demand.task-op-1234.other")
+        demands["resource_demands"].append(other)
+        dump_yaml(path, demands)
+        self.assert_conflict(dict(env, REPLAN_ACCEPT_REVIEW_DEMAND=other["id"]))
+        for path in Path(self.project, "actuals").glob("*.yaml"):
+            doc = load_yaml(path)
+            for item in doc["actuals"]:
+                if item.get("demand_ref", {}).get("id") == human["id"]:
+                    item["amount"] = 1
+                    dump_yaml(path, doc)
+                    self.assert_conflict(env)
+                    return
+        self.fail("Missing review consumption")
+
+    def test_measured_identity_includes_runs_and_billable_minutes(self):
+        fake = self.install_fake_gh()
+        env, _ = self.interrupt_acceptance("--amount 0.75", REPLAN_ACCEPT_CI_MINUTES="",
+                                           REPLAN_ACCEPT_CI_RUNS="123,456", REPLAN_GITHUB_REPOSITORY="acme/widget",
+                                           PATH=f"{fake}:{os.environ['PATH']}")
+        self.assert_conflict(dict(env, REPLAN_ACCEPT_CI_RUNS="123,789"))
+        gh = Path(fake, "gh")
+        gh.write_text(gh.read_text().replace("00:01:01", "00:02:01"))
+        self.assert_conflict(env)
+
+    def test_decision_pins_amount_before_any_consumption_and_legacy_refuses_to_guess(self):
+        env, _ = self.interrupt_acceptance("--amount 12")
+        self.assert_conflict(dict(env, REPLAN_ACCEPT_CI_MINUTES="9"))
+        path, item = self.acceptance_file("evidence")
+        item["summary"] = item["summary"].split("\nRePlan acceptance v1: ")[0]
+        dump_yaml(path, {"evidence": [item]})
+        self.assert_conflict(env)
+        self.assert_conflict(dict(env, REPLAN_ACCEPT_CI_MINUTES="0"))
+
+    def test_external_acceptance_stays_no_op(self):
+        path = Path(self.project, "canonical", "tasks.yaml")
+        tasks = load_yaml(path)
+        next(t for t in tasks["tasks"] if t["id"] == "task.op.1234")["tracking_status"] = "accepted"
+        dump_yaml(path, tasks)
+        proc, out = self.run_helper(apply=True)
+        self.assertEqual(proc.returncode, 0, out)
+        self.assertTrue(out["no_op"])
+        self.assertEqual(OpenProjectHandler.lock_version, 3)
 
     def test_nonzero_ci_minutes_uses_the_tasks_single_ci_demand(self):
         ci_demand = self.prepare_ci_demand()
@@ -570,7 +749,9 @@ os.execv(os.environ['REAL_REPLAN'], [os.environ['REAL_REPLAN'], *args])
         dump_yaml(evidence_path, {"evidence": [{
             "id": "evidence.op.accept-1234", "type": "decision", "subtype": "operator_acceptance",
             "source": "chat", "observed_at": "2026-10-26T12:00:00+07:00", "confidence": "observed",
-            "summary": "Already accepted.", "targets": [{"kind": "task", "id": "task.op.1234"}],
+            "actor_ref": {"kind": "actor", "id": "actor.human.operator"},
+            "summary": self.environment()["REPLAN_ACCEPT_SUMMARY"],
+            "targets": [{"kind": "task", "id": "task.op.1234"}],
         }]})
 
         proc, out = self.run_helper()
