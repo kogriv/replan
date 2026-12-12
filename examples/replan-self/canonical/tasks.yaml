@@ -10008,7 +10008,7 @@ tasks:
     title: Audit RePlan technical correctness after v0.6.1
     description: Run an independent technical audit of the published v0.6.1 code and current committed state. Review architecture, persistence and recovery, planning and actuals, CLI contracts, scoped OpenProject integration, and release reproducibility. Record evidence-backed findings and test gaps. Do not edit product code or touch live systems.
     type: implementation
-    tracking_status: in_progress
+    tracking_status: review_ready
     assignee_hint:
       kind: resource
       id: resource.human.maintainer

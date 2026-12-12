@@ -10045,7 +10045,7 @@
           "raw": "Run an independent technical audit of the published v0.6.1 code and current committed state. Review architecture, persistence and recovery, planning and actuals, CLI contracts, scoped OpenProject integration, and release reproducibility. Record evidence-backed findings and test gaps. Do not edit product code or touch live systems."
         },
         "status": {
-          "name": "In progress"
+          "name": "Developed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10059,7 +10059,7 @@
             "href": "/api/v3/work_packages/2447"
           },
           "status": {
-            "title": "In progress"
+            "title": "Developed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

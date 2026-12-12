@@ -642,3 +642,13 @@ evidence:
     targets:
       - kind: project
         id: project.replan-self
+  - id: evidence.self.audit-replan-technical-v061-completed
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T14:21:28+07:00"
+    summary: 'The independent technical audit of v0.6.1 and the current committed dogfood state is complete: 11 findings, including five blockers for the affected operating modes. Selected local tests passed: 23 Go, 13 Python, seven Ruby. Controlled operation remains possible; no live inspection or fix was performed. Measured reviewer agent runtime 929446 ms.'
+    targets:
+      - kind: task
+        id: task.self.audit-replan-technical-v061
