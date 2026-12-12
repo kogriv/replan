@@ -10119,7 +10119,7 @@ tasks:
     title: Make demand previews enforce apply invariants and always return valid JSON
     description: Audit findings F09. Use the same resulting-demand invariants in preview and apply, including batch and related staged updates. Return structured diagnostics without embedding non-finite numeric values. Verify dry-run and apply agree on refusals and neither writes invalid state.
     type: implementation
-    tracking_status: in_progress
+    tracking_status: review_ready
     priority: 500
     assignee_hint:
       kind: resource

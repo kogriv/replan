@@ -813,3 +813,69 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.astra-audit-workload-units-implementation
+  - id: actual.self-align-demand-preview-with-validation.ai-codex-local.20261212T1710330700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.align-demand-preview-with-validation
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.align-demand-preview-with-validation.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.125167778
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-12T17:10:33+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.astra-audit-demand-preview-implementation
+  - id: actual.self-align-demand-preview-with-validation.ai-codex-local.20261212T1711480700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.align-demand-preview-with-validation
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.align-demand-preview-with-validation.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.067540833
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-12T17:11:48+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.astra-audit-demand-preview-scenarios
+  - id: actual.self-align-demand-preview-with-validation.ai-codex-local.20261212T1712530700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.align-demand-preview-with-validation
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.align-demand-preview-with-validation.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.024265833
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-12T17:12:53+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.astra-audit-demand-preview-integration

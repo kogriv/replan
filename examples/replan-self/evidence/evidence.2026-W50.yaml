@@ -894,3 +894,43 @@ evidence:
     targets:
       - kind: task
         id: task.self.align-demand-preview-with-validation
+  - id: evidence.self.astra-audit-demand-preview-implementation
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T17:10:33+07:00"
+    summary: The dedicated executor implemented shared demand validation and JSON-safe rejection of invalid quantities with focused tests and CLI documentation. Measured execution time 450604 ms.
+    targets:
+      - kind: task
+        id: task.self.align-demand-preview-with-validation
+  - id: evidence.self.astra-audit-demand-preview-scenarios
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T17:11:48+07:00"
+    summary: The dedicated executor fixed validation of final scenario values and inherited demand windows, including date-only edits and corrected intermediate changes. Measured execution time 243147 ms.
+    targets:
+      - kind: task
+        id: task.self.align-demand-preview-with-validation
+  - id: evidence.self.astra-audit-demand-preview-integration
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T17:12:53+07:00"
+    summary: The dedicated executor verified the combined fixes and repaired the clean-checkout test and rollback of invalid in-memory scenario projections. Measured execution time 87357 ms.
+    targets:
+      - kind: task
+        id: task.self.align-demand-preview-with-validation
+  - id: evidence.self.astra-audit-demand-preview-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T17:23:49+07:00"
+    summary: Verified F09 at ee7da50 on 71 paired CLI cases and 15 independent display and rejection checks. Full Go tests, vet, targeted race, clean-checkout refusal and MVP smoke passed. Invalid inputs did not change plan or audit files.
+    targets:
+      - kind: task
+        id: task.self.align-demand-preview-with-validation

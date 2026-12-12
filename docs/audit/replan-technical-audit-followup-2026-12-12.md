@@ -151,3 +151,28 @@ Neither tasks nor actuals changed in this comparison. Plugin checks used
 the Ruby loader, presenters and task template offline. Reading an older
 overlay cannot recover units or dates it lost. Regenerate the artifact and
 update the plugin before relying on these corrections in OpenProject.
+
+## Demand Preview Boundary
+
+F09 concerned false success in preview and missing JSON on refusal. On a
+copy of the small team example, a preview could mark a demand consumed
+while leaving eight hours to do. Applying the same command failed staged
+validation. Passing `NaN` as the planned amount failed JSON encoding instead
+of reporting the invalid amount. Neither reproduction wrote an invalid plan.
+
+With `ee7da50`, [demand edits](../spec/cli.md#replan-demand-add-demand-set-and-demand-move)
+check the resulting state before reporting success. Consuming work requires
+zero remaining, not merely a status change. Use `actual close-demand` to
+clear the remainder deliberately. Cancellation can keep an unfinished
+amount. A proposal or scenario cannot restore a positive remainder on a
+consumed demand. Scenario checks use final values, including task dates
+inherited by a demand, even if only the task dates changed.
+
+On disposable copies, 71 paired preview and apply cases covered individual
+and batch edits, lifecycle changes, proposals, scenarios and controls.
+Another 15 checks covered displaying and rejecting malformed suggestions
+and inspecting scenario changes. Nonfinite numeric demand inputs return
+validation diagnostics in JSON without echoing unencodable numbers.
+Malformed flag syntax is separate: `--amount abc` still exits with usage
+code 8 before domain validation. Preview does not reserve the project or
+guarantee that a later apply will see the same inputs.
