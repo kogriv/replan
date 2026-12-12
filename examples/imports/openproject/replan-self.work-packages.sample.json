@@ -4999,7 +4999,7 @@
           "raw": "Found on 2026-10-30 while gating the onboarding design: TestBindingsLayerUsageAndPrecedence/helper_setting_alone_has_no_effect compares two replan export json runs byte for byte, but the output carries exported_at with the current second, so the test fails whenever the two runs fall into different seconds. Compare the outputs without the export timestamp."
         },
         "status": {
-          "name": "In progress"
+          "name": "Developed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -5013,7 +5013,7 @@
             "href": "/api/v3/work_packages/2273"
           },
           "status": {
-            "title": "In progress"
+            "title": "Developed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

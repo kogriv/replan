@@ -489,3 +489,24 @@ evidence:
     targets:
       - kind: task
         id: task.self.fix-flaky-bindings-precedence-test
+  - id: evidence.self.flaky-bindings-precedence-utc-local
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T12:37:56+07:00"
+    summary: The pde implementation changed only the bindings precedence test. It compares all parsed export JSON except metadata.id and metadata.exported_at, and covers two distinct UTC clock values. On Go 1.27.5 the focused race-enabled suite passed 25 repeated runs with TZ=UTC. Exact test-only commit 5b49c01528199bc9892c7826b628c468c226e9a1 was pushed with no tag or publication. Measured pde duration 178718 ms.
+    targets:
+      - kind: task
+        id: task.self.fix-flaky-bindings-precedence-test
+  - id: evidence.self.flaky-bindings-precedence-utc-ci
+    type: agent_observation
+    url: https://github.com/kogriv/replan/actions/runs/48937179790
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T12:45:07+07:00"
+    summary: 'All four hosted CI jobs passed on exact test-only commit 5b49c01528199bc9892c7826b628c468c226e9a1: Go race, smoke, Windows cross-build and vulnerability checking; Python 3.10 and Agent Kit; TaskJuggler; and Lint. GitHub measured 15 rounded job-minutes against 10 remaining at reopen. No tag or publication.'
+    targets:
+      - kind: task
+        id: task.self.fix-flaky-bindings-precedence-test

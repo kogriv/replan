@@ -505,3 +505,69 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.v061-release-commit-windows-verified
+  - id: actual.self-fix-flaky-bindings-precedence-test.ai-agent-executor.20261212T1237580700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.fix-flaky-bindings-precedence-test
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.fix-flaky-bindings-precedence-test.agent
+    resource_ref:
+      kind: resource
+      id: resource.ai.agent.executor
+    amount: 0.049643889
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-12T12:37:58+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.flaky-bindings-precedence-utc-local
+  - id: actual.self-fix-flaky-bindings-precedence-test.environment-local-dev.20261212T1237590700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.fix-flaky-bindings-precedence-test
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.fix-flaky-bindings-precedence-test.local-dev
+    resource_ref:
+      kind: resource
+      id: resource.environment.local-dev
+    amount: 1
+    unit: concurrent_slots
+    measurement: measured
+    occurred_at: "2026-12-12T12:37:59+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.flaky-bindings-precedence-utc-local
+  - id: actual.self-fix-flaky-bindings-precedence-test.ci-github-actions.20261212T1245080700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.fix-flaky-bindings-precedence-test
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.fix-flaky-bindings-precedence-test.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 15
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-12T12:45:08+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.flaky-bindings-precedence-utc-ci
