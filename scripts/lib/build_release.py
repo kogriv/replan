@@ -1,21 +1,18 @@
 """Build deterministic RePlan release archives from the exact HEAD tree."""
 
-import gzip
-import hashlib
 import io
 import json
 import os
 import platform
 import re
-import stat
 import subprocess
 import tarfile
 import tempfile
-import zipfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 import helper_envelope
 import release_go
+from release_artifacts import build_command, checksum, write_tar, write_zip
 
 
 COMMAND = "build-release"
@@ -80,37 +77,6 @@ def archive_members(binary, binary_name, top, source_root):
     )
 
 
-def write_tar(path, members, mtime):
-    with path.open("wb") as raw:
-        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=mtime) as zipped:
-            with tarfile.open(fileobj=zipped, mode="w", format=tarfile.PAX_FORMAT) as archive:
-                for source, name, mode in members:
-                    data = source.read_bytes()
-                    info = tarfile.TarInfo(name)
-                    info.size, info.mode, info.mtime = len(data), mode, mtime
-                    info.uid = info.gid = 0
-                    info.uname = info.gname = ""
-                    archive.addfile(info, io.BytesIO(data))
-
-
-def write_zip(path, members, mtime):
-    # ZIP stores local time without a timezone. UTC and fixed permissions make
-    # the byte stream independent of the machine running the release.
-    from datetime import datetime, timezone
-    stamp = datetime.fromtimestamp(max(mtime, 315532800), timezone.utc).timetuple()[:6]
-    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        for source, name, mode in members:
-            info = zipfile.ZipInfo(str(PurePosixPath(name)), stamp)
-            info.create_system = 3
-            info.external_attr = (stat.S_IFREG | mode) << 16
-            info.compress_type = zipfile.ZIP_DEFLATED
-            archive.writestr(info, source.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
-
-
-def checksum(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 version = release_version()
 validate_clean()
 commit = git("rev-parse", "HEAD").stdout.strip()
@@ -146,17 +112,11 @@ with tempfile.TemporaryDirectory(prefix="replan-release.", dir=os.environ.get("T
         goos, goarch = validate_target(target)
         binary_name = "replan.exe" if goos == "windows" else "replan"
         binary = build_dir / f"{goos}-{goarch}-{binary_name}"
-        ldflags = " ".join((
-            "-s", "-w",
-            f"-X github.com/kogriv/replan/internal/buildinfo.Version={version}",
-            f"-X github.com/kogriv/replan/internal/buildinfo.Commit={commit}",
-            f"-X github.com/kogriv/replan/internal/buildinfo.BuildDate={build_date}",
-        ))
         env = go_env.copy()
         env.update({"CGO_ENABLED": "0", "GOOS": goos, "GOARCH": goarch})
         # The extracted source has no VCS data; a stray .git above TMPDIR must
         # not make go build try to stamp it. The commit comes from ldflags.
-        run("go", "build", "-trimpath", "-buildvcs=false", "-ldflags", ldflags, "-o", str(binary), "./cmd/replan", cwd=source_dir, env=env)
+        run(*build_command(version, commit, build_date, binary), cwd=source_dir, env=env)
         stem = f"replan_{version}_{goos}_{goarch}"
         suffix = ".zip" if goos == "windows" else ".tar.gz"
         archive_path = output_dir / f"{stem}{suffix}"

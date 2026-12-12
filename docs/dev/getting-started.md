@@ -640,6 +640,16 @@ static `replan` binary, the OpenProject helpers and their Python modules, the
 `small-team` sample plan, the settings template and the guide
 ([`../agent-kit/README.md`](../agent-kit/README.md)), plus a SHA-256 file.
 
+The builder requires Git and reads the Go pin, sources and kit files from
+one committed `HEAD`. Local edits and extra files are ignored. Update the
+sample list in `scripts/lib/build_agent_kit.py` when changing the shipped
+example. The default version uses the committer date and first seven commit
+digits. Set `REPLAN_AGENT_KIT_VERSION` to the CLI release version for matching
+binaries. Local labels start with a letter or digit and may also contain
+`.`, `_`, `+` and `-`. The notice includes `REPLAN_AGENT_KIT_PURPOSE` literally.
+With the same commit, target, version, purpose, pinned Go and Python/zlib
+tooling, repeated builds produce identical archives and checksums.
+
 Two checks guard it:
 
 - `scripts/check-agent-kit.sh`, run by the smoke: builds the archive, unpacks
