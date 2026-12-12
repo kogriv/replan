@@ -10043,7 +10043,7 @@ tasks:
     title: Make task acceptance resume without duplicate resource actuals
     description: Audit findings F02. Persist and validate the acceptance operation identity, then resume each actual step by its business identity instead of a new timestamp. Refuse mismatched task, amount or evidence. Verify interrupted runs before and after each relevant write without double-counting CI or review effort.
     type: implementation
-    tracking_status: in_progress
+    tracking_status: review_ready
     priority: 800
     assignee_hint:
       kind: resource

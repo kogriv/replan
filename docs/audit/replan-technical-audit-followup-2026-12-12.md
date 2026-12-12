@@ -9,7 +9,8 @@ OpenProject and the RePlan dogfood plan own execution status.
 
 The audit supports controlled operation with one writer at a time, reviewed
 OpenProject writes and a CLI workload check before committing work by capacity.
-It did not observe a live incident. P1 describes a blocker for the affected
+The original audit did not observe a live incident; follow-up found a
+corrected historical duplicate (see F02 below). P1 describes a blocker for the affected
 operating mode, not a reason to suspend every use of v0.6.1. Do not rely on
 automatic retries of partially executed acceptance or on the Gantt alone.
 Prefer isolated fixtures for fixes and tests. No production deployment or
@@ -62,3 +63,17 @@ effect. Conflicting inputs must stop the operation before additional writes.
 Exercise interruption after CI, after review, during demand closure and
 after the status transition. Check both the number and the total amount of
 recorded charges, including when the caller supplied no timestamp.
+
+The [December audit log](../../examples/replan-self/audit/audit.2026-12.jsonl)
+records a real retry after a full disk on December 1. The original 15 CI
+minutes at 20:30:30 were recorded again at 20:33:45. A correction at 20:40
+zeroed the duplicate without removing the original. Do not replay acceptance
+to repair such records. Review corrections and the effective amount instead.
+
+On the pre-fix helper, losing the response after the review write and
+restarting without an explicit time doubled both 12 CI minutes and 45
+review minutes. With `cad389e` the same test retained one record of each
+kind, including when the old helper wrote the original pair. A further
+retry did not change the plan. A legacy decision that cannot prove an
+outstanding amount needs [manual review](../agent-kit/README.md#resume-an-interrupted-acceptance).
+This change neither serializes concurrent acceptances nor updates installed kits.

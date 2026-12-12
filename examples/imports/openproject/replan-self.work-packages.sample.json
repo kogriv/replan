@@ -10103,7 +10103,7 @@
           "raw": "Audit findings F02. Persist and validate the acceptance operation identity, then resume each actual step by its business identity instead of a new timestamp. Refuse mismatched task, amount or evidence. Verify interrupted runs before and after each relevant write without double-counting CI or review effort."
         },
         "status": {
-          "name": "In progress"
+          "name": "Developed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10117,7 +10117,7 @@
             "href": "/api/v3/work_packages/2449"
           },
           "status": {
-            "title": "In progress"
+            "title": "Developed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

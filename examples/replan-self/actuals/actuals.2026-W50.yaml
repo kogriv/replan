@@ -703,3 +703,25 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.astra-audit-lock-pde-verified
+  - id: actual.self-make-acceptance-resume-idempotent.ai-codex-local.20261212T1513220700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.make-acceptance-resume-idempotent
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.make-acceptance-resume-idempotent.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.173514444
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-12T15:13:22+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.astra-audit-acceptance-execution

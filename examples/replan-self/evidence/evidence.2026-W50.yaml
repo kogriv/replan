@@ -708,3 +708,23 @@ evidence:
     targets:
       - kind: task
         id: task.self.make-acceptance-resume-idempotent
+  - id: evidence.self.astra-audit-acceptance-execution
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T15:13:22+07:00"
+    summary: The dedicated executor finished the F02 retry change. Measured execution time 624652 ms. All 25 focused acceptance tests passed with the installed CLI. Verified identical patch in candidate cad389e. Independent lost-response checks with the pinned CLI preserved both amounts on retry and upgrade from the previous helper.
+    targets:
+      - kind: task
+        id: task.self.make-acceptance-resume-idempotent
+  - id: evidence.self.astra-audit-acceptance-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T15:23:09+07:00"
+    summary: Verified F02 at cad389ef1e322efe4abd663a2b80cf000a2a36cc. The Go suite passed. All 25 acceptance tests also passed with the pinned CLI in the portable test run. Old and new initial helpers followed by the new retry each preserved one record for 12 CI minutes and one for 45 review minutes. Conflicting inputs were refused before new writes. Sequential retries only.
+    targets:
+      - kind: task
+        id: task.self.make-acceptance-resume-idempotent
