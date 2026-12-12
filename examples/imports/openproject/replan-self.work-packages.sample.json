@@ -10045,7 +10045,7 @@
           "raw": "Run an independent technical audit of the published v0.6.1 code and current committed state. Review architecture, persistence and recovery, planning and actuals, CLI contracts, scoped OpenProject integration, and release reproducibility. Record evidence-backed findings and test gaps. Do not edit product code or touch live systems."
         },
         "status": {
-          "name": "Developed"
+          "name": "Closed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10059,7 +10059,7 @@
             "href": "/api/v3/work_packages/2447"
           },
           "status": {
-            "title": "Developed"
+            "title": "Closed"
           },
           "assignee": {
             "href": "/api/v3/users/101",
@@ -10277,7 +10277,7 @@
           "raw": "Audit findings F11. Accept only the implemented current-plan comparison base. Return a structured diagnostic for unsupported values, including an existing but unsupported baseline, rather than labeling a current-plan comparison incorrectly."
         },
         "status": {
-          "name": "Developed"
+          "name": "Closed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10291,7 +10291,7 @@
             "href": "/api/v3/work_packages/2455"
           },
           "status": {
-            "title": "Developed"
+            "title": "Closed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

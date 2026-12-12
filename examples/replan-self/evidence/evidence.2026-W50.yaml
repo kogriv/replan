@@ -1032,3 +1032,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.reject-unsupported-scenario-diff-base
+  - id: evidence.self.astra-audit-scenario-diff-accepted
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T19:31:05+07:00"
+    confidence: observed
+    summary: Maintainer accepted the scenario comparison validation fix.
+    targets:
+      - kind: task
+        id: task.self.reject-unsupported-scenario-diff-base
+  - id: evidence.self.audit-replan-technical-v061-accepted
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T19:31:25+07:00"
+    confidence: observed
+    summary: Maintainer accepted the independent technical audit of v0.6.1 and its eleven reported findings.
+    targets:
+      - kind: task
+        id: task.self.audit-replan-technical-v061

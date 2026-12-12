@@ -10008,7 +10008,7 @@ tasks:
     title: Audit RePlan technical correctness after v0.6.1
     description: Run an independent technical audit of the published v0.6.1 code and current committed state. Review architecture, persistence and recovery, planning and actuals, CLI contracts, scoped OpenProject integration, and release reproducibility. Record evidence-backed findings and test gaps. Do not edit product code or touch live systems.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     assignee_hint:
       kind: resource
       id: resource.human.maintainer
@@ -10157,7 +10157,7 @@ tasks:
     title: Reject unsupported scenario diff comparison bases
     description: Audit findings F11. Accept only the implemented current-plan comparison base. Return a structured diagnostic for unsupported values, including an existing but unsupported baseline, rather than labeling a current-plan comparison incorrectly.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     priority: 250
     assignee_hint:
       kind: resource
