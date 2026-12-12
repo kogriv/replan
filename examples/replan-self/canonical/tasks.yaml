@@ -9918,3 +9918,21 @@ tasks:
         object_type: work_package
         object_id: "2441"
         url: https://op.example.internal/work_packages/2441
+  - id: task.self.verify-v061-local-release-candidate
+    title: Prepare and verify the RePlan v0.6.1 release candidate locally
+    description: Build and check the exact approved untagged release candidate from a clean checkout on the delegated build host. Verify all six CLI and three agent-kit archives, the pinned Go toolchain, checksums and binary vulnerability checks. Keep release notes and artifacts local; do not create or push a tag, push any branch, publish anything or switch consumers.
+    type: implementation
+    tracking_status: review_ready
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.verify-v061-local-release-candidate.codex
+      - kind: resource_demand
+        id: resource_demand.verify-v061-local-release-candidate.local-dev
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2442"
+        url: https://op.example.internal/work_packages/2442

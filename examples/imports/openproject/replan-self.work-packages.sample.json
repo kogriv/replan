@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 341,
-  "count": 341,
+  "total": 342,
+  "count": 342,
   "_embedded": {
     "elements": [
       {
@@ -9886,6 +9886,35 @@
           },
           "status": {
             "title": "Closed"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2442,
+        "subject": "Prepare and verify the RePlan v0.6.1 release candidate locally",
+        "description": {
+          "raw": "Build and check the exact approved untagged release candidate from a clean checkout on the delegated build host. Verify all six CLI and three agent-kit archives, the pinned Go toolchain, checksums and binary vulnerability checks. Keep release notes and artifacts local; do not create or push a tag, push any branch, publish anything or switch consumers."
+        },
+        "status": {
+          "name": "Developed"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2442"
+          },
+          "status": {
+            "title": "Developed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

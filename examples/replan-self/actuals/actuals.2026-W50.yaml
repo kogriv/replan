@@ -417,3 +417,47 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.end-to-end-openproject-onboarding-self-service-verified
+  - id: actual.self-verify-v061-local-release-candidate.ai-codex-local.20261212T1136070700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.verify-v061-local-release-candidate
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.verify-v061-local-release-candidate.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.1367
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-12T11:36:07+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.v061-local-release-candidate-verified
+  - id: actual.self-verify-v061-local-release-candidate.environment-local-dev.20261212T1136080700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.verify-v061-local-release-candidate
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.verify-v061-local-release-candidate.local-dev
+    resource_ref:
+      kind: resource
+      id: resource.environment.local-dev
+    amount: 1
+    unit: concurrent_slots
+    measurement: measured
+    occurred_at: "2026-12-12T11:36:08+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.v061-local-release-candidate-verified

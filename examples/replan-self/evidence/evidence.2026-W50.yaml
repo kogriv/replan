@@ -411,3 +411,23 @@ evidence:
     targets:
       - kind: task
         id: task.self.verify-release-preparation-on-github
+  - id: evidence.self.v061-local-release-candidate-approval
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T11:25:25+07:00"
+    summary: Maintainer approved v0.6.1 as an untagged local candidate through pde on the build host. Freeze the current reviewed source revision. No tag, branch push, publication or consumer switch was authorized.
+    targets:
+      - kind: project
+        id: project.replan-self
+  - id: evidence.self.v061-local-release-candidate-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T11:36:05+07:00"
+    summary: Local untagged v0.6.1 candidate at 5ce1a4e passed go test, all six CLI and all three kit binary checks with Go 1.27.5 and govulncheck v1.10.0, and all 58 Linux kit checks. The unpacked kit reports the expected version and exact commit. Rechecked all nine SHA-256 digests after copying to the operator machine. No native Windows run or release attestation. One disk-backed slot was used without swap or OOM; pde elapsed 492.159 seconds and per-run scratch was removed. No release tag, push, publication, deployment or consumer switch.
+    targets:
+      - kind: task
+        id: task.self.verify-v061-local-release-candidate

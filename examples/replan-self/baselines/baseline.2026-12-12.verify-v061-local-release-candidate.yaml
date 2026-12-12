@@ -1,0 +1,28 @@
+baseline:
+  id: baseline.2026-12-12.verify-v061-local-release-candidate
+  name: Local release candidate v0.6.1
+  scope: tasks
+  created_at: "2026-12-12T11:25:28+07:00"
+  approved_at: "2026-12-12T11:25:28+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.verify-v061-local-release-candidate
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.verify-v061-local-release-candidate.codex
+      task: task.self.verify-v061-local-release-candidate
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 0.35
+    - kind: resource_demand
+      id: resource_demand.verify-v061-local-release-candidate.local-dev
+      task: task.self.verify-v061-local-release-candidate
+      resource: resource.environment.local-dev
+      unit: concurrent_slots
+      planned_amount: 1
+  seal:
+    algorithm: sha256
+    digest: bfc4a2395ff286e29a686ba0934ad66752fd60a7fc55693b7ef8d68129b805a3
