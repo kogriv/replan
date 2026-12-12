@@ -535,3 +535,13 @@ evidence:
     targets:
       - kind: project
         id: project.replan-self
+  - id: evidence.self.rebuild-v061-after-utc-ci-fix-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T13:06:57+07:00"
+    summary: 'Verified local v0.6.1 archives from the exact CI-green commit 5b49c01528199bc9892c7826b628c468c226e9a1: nine archives checked, 58 Linux kit checks and 10 tests of the exact native Windows Agent Kit on a disposable plan and sanitized fixture. Agent runtime measured at 239373 ms. No tag, push, publication or code changes.'
+    targets:
+      - kind: task
+        id: task.self.rebuild-v061-candidate-after-utc-ci-fix

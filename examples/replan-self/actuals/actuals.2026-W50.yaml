@@ -571,3 +571,47 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.flaky-bindings-precedence-utc-ci
+  - id: actual.self-rebuild-v061-candidate-after-utc-ci-fix.ai-codex-local.20261212T1306590700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.rebuild-v061-candidate-after-utc-ci-fix
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.rebuild-v061-candidate-after-utc-ci-fix.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.0664925
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-12T13:06:59+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.rebuild-v061-after-utc-ci-fix-verified
+  - id: actual.self-rebuild-v061-candidate-after-utc-ci-fix.environment-local-dev.20261212T1307000700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.rebuild-v061-candidate-after-utc-ci-fix
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.rebuild-v061-candidate-after-utc-ci-fix.local-dev
+    resource_ref:
+      kind: resource
+      id: resource.environment.local-dev
+    amount: 1
+    unit: concurrent_slots
+    measurement: measured
+    occurred_at: "2026-12-12T13:07:00+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.rebuild-v061-after-utc-ci-fix-verified

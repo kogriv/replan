@@ -9958,7 +9958,7 @@
           "raw": "Build and verify all six CLI and three Agent Kit archives for the exact CI-green source commit 5b49c01 through the delegated local build workflow. Verify the resulting Windows Agent Kit on the native Windows test stand with sanitized inputs. Keep all artifacts local. No tag, branch push, publication, consumer switch or product code changes."
         },
         "status": {
-          "name": "In progress"
+          "name": "Developed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -9972,7 +9972,7 @@
             "href": "/api/v3/work_packages/2444"
           },
           "status": {
-            "title": "In progress"
+            "title": "Developed"
           },
           "assignee": {
             "href": "/api/v3/users/101",
