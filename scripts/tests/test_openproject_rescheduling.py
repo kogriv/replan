@@ -52,6 +52,13 @@ class ReschedulingReportTest(unittest.TestCase):
     def write_project(self, tmp, tasks, dependencies, dependency_bindings=None):
         canonical = os.path.join(tmp, "canonical")
         os.makedirs(canonical)
+        os.makedirs(os.path.join(tmp, ".replan"))
+        for name in ("policy", "project"):
+            with open(os.path.join(tmp, ".replan", name + ".yaml"), "w") as fh:
+                yaml.safe_dump({name: {}}, fh)
+        for name in ("actors", "resources", "resource_pools", "resource_demands", "capacities", "availability"):
+            with open(os.path.join(canonical, name + ".yaml"), "w") as fh:
+                yaml.safe_dump({name: []}, fh)
         with open(os.path.join(canonical, "tasks.yaml"), "w") as fh:
             yaml.safe_dump({"tasks": tasks}, fh)
         with open(os.path.join(canonical, "dependencies.yaml"), "w") as fh:

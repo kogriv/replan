@@ -5,7 +5,6 @@ import re
 from collections import Counter, defaultdict
 from urllib.parse import urlsplit
 
-import yaml
 from openproject_http import OpenProjectClient, Settings, openproject_collect_pages
 import helper_envelope
 import import_candidates
@@ -45,10 +44,6 @@ client = OpenProjectClient(
     missing_token_message=f"{token_env} is required for apply",
 )
 
-def load_yaml(path):
-    with open(path, encoding="utf-8") as fh:
-        return yaml.safe_load(fh) or {}
-
 def norm(value):
     return " ".join(str(value or "").strip().lower().split())
 
@@ -66,6 +61,7 @@ def update_work_package_dates(wp, project, start_date, due_date, working_by_day,
         wp.get("lockVersion"), start_date, due_date, action, working_by_day,
     )
     work_package_id = as_text(wp.get("id"))
+    local.verify()
     partial_apply.writing()
     updated = op.patch_checked_work_package(client, work_package_id, project, wp["lockVersion"], payload)
     try:
@@ -267,25 +263,23 @@ result = data.get("result") or {}
 warnings = list(data.get("warnings") or result.get("warnings") or [])
 errors = data.get("errors") or result.get("errors") or []
 
-tasks_doc = load_yaml(os.path.join(project_path, "canonical", "tasks.yaml"))
-deps_doc = load_yaml(os.path.join(project_path, "canonical", "dependencies.yaml"))
-plan_doc = load_yaml(os.path.join(project_path, "canonical", "current_plan.yaml"))
+local = openproject_bindings.SyncInputs(project_path, include_plan=True)
 
 planned_task_ids = [
     item.get("id", "")
-    for item in ((plan_doc.get("current_plan") or {}).get("included_tasks") or [])
+    for item in local.expected["included_tasks"]
     if item.get("kind") == "task" and item.get("id")
 ]
 planned_task_set = set(planned_task_ids)
 canonical_tasks = defaultdict(list)
-for task in tasks_doc.get("tasks") or []:
+for task in local.expected["tasks"]:
     canonical_tasks[task.get("id", "")].append(task)
 local_tasks = {
     task_id: rows[0] for task_id, rows in canonical_tasks.items()
     if task_id in planned_task_set and len(rows) == 1
 }
 local_deps = [
-    dep for dep in deps_doc.get("dependencies") or []
+    dep for dep in local.expected["dependencies"]
     if dependency_key(dep)[1] in planned_task_set and dependency_key(dep)[2] in planned_task_set
 ]
 expected_local_deps = [

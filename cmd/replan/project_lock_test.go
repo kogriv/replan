@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -12,6 +15,48 @@ import (
 
 	"github.com/kogriv/replan/internal/storage/filestore"
 )
+
+func TestOpenProjectSyncDuringHTTP(t *testing.T) {
+	t.Setenv("REPLAN_TEST_TOKEN", "offline")
+	for _, change := range []string{"none", "pending", "tasks", "missing"} {
+		t.Run(change, func(t *testing.T) {
+			project := copyPlanningFixtureWithoutLock(t)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				lock, err := acquireProjectWriteLock(project, time.Second)
+				if err != nil {
+					t.Errorf("writer blocked during HTTP: %v", err)
+					return
+				}
+				defer lock.close()
+				tasks := filepath.Join(project, "canonical", "tasks.yaml")
+				switch change {
+				case "pending":
+					err = os.Mkdir(filepath.Join(project, ".replan", "commit-pending"), 0755)
+				case "tasks":
+					err = os.WriteFile(tasks, []byte("tasks: []\n"), 0644)
+				case "missing":
+					err = os.Remove(tasks)
+				}
+				if err != nil {
+					t.Error(err)
+				}
+				fmt.Fprint(w, `{"_type":"Collection","total":0,"count":0,"_embedded":{"elements":[]}}`)
+			}))
+			defer server.Close()
+			stdout, stderr := tempOutputFiles(t)
+			args := []string{"import", "openproject", "-p", project, "--base-url", server.URL, "--project-id", "demo", "--token-env", "REPLAN_TEST_TOKEN"}
+			code := run(args, stdout, stderr)
+			env := readCLIEnvelope(t, stdout.Name())
+			snapshots, err := filepath.Glob(filepath.Join(project, "imports", "openproject", "*", "*"))
+			if err != nil || (code == exitSuccess) != (change == "none") || env.OK != (change == "none") || (len(snapshots) > 0) != (change == "none") {
+				t.Fatalf("exit %d, snapshots %v, errors %+v", code, snapshots, env.Errors)
+			}
+			if change == "pending" && !hasDiagnosticCode(env.Errors, "interrupted_commit_pending") {
+				t.Fatalf("errors = %+v", env.Errors)
+			}
+		})
+	}
+}
 
 func TestConcurrentCLIWritersAreSerialized(t *testing.T) {
 	const writers = 24
@@ -292,7 +337,7 @@ func TestCanonicalAppliesAndPlanningReadsRespectExclusiveLock(t *testing.T) {
 	t.Setenv("REPLAN_LOCK_TIMEOUT_SECONDS", "0.001")
 	t.Setenv("REPLAN_APPLY", "1")
 	before := snapshotProjectFiles(t, project)
-	commands := append([]string{"estimate backtest", "scenario diff"}, canonicalWriteCommands...)
+	commands := append([]string{"estimate backtest", "scenario diff", "project sync-inputs", "import openproject"}, canonicalWriteCommands...)
 	for _, command := range commands {
 		if command == "init" {
 			continue

@@ -77,18 +77,18 @@ json_quote() {
   replan_python -c 'import json, sys; print(json.dumps(sys.argv[1]))' "$1"
 }
 
+BIN="${REPLAN_BIN:-}"
+if [ -z "$BIN" ]; then
+  BIN="$TMP_DIR/replan"
+  (cd "$ROOT_DIR" && go build -o "$BIN" ./cmd/replan)
+fi
+
 if [ -n "$OPENPROJECT_IMPORT_JSON" ]; then
   IMPORT_JSON="$OPENPROJECT_IMPORT_JSON"
 else
   token_value="$(printenv "$OPENPROJECT_TOKEN_ENV" || true)"
   if [ -z "$token_value" ]; then
     replan_token_missing "push-openproject-date-drift" "$OPENPROJECT_TOKEN_ENV"
-  fi
-
-  BIN="${REPLAN_BIN:-}"
-  if [ -z "$BIN" ]; then
-    BIN="$TMP_DIR/replan"
-    (cd "$ROOT_DIR" && go build -o "$BIN" ./cmd/replan)
   fi
 
   IMPORT_JSON="$TMP_DIR/live-import.json"
@@ -125,4 +125,4 @@ else
   fi
 fi
 
-PYTHONPATH="$ROOT_DIR/scripts/lib${PYTHONPATH:+:$PYTHONPATH}" replan_python -m push_openproject_date_drift --import-json "$(replan_py_path "$IMPORT_JSON")" --tmp-dir "$(replan_py_path "$TMP_DIR")" --root-dir "$(replan_py_path "$ROOT_DIR")"
+REPLAN_BIN="$(replan_py_path "$BIN")" PYTHONPATH="$ROOT_DIR/scripts/lib${PYTHONPATH:+:$PYTHONPATH}" replan_python -m push_openproject_date_drift --import-json "$(replan_py_path "$IMPORT_JSON")" --tmp-dir "$(replan_py_path "$TMP_DIR")" --root-dir "$(replan_py_path "$ROOT_DIR")"

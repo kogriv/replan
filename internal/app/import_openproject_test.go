@@ -21,6 +21,18 @@ import (
 	"github.com/kogriv/replan/internal/storage/filestore"
 )
 
+func TestOpenProjectImportRefusesDiagnosticLoaderJournalWarnings(t *testing.T) {
+	for _, code := range []string{"interrupted_commit_pending", "commit_journal_unavailable"} {
+		service := app.NewOpenProjectImportService(staticWorkspaceLoader{
+			diagnostics: []app.Diagnostic{{Code: code, Severity: "warning"}},
+		})
+		result, err := service.Import(context.Background(), app.OpenProjectImportRequest{DryRun: true, Profile: "missing"})
+		if !errors.Is(err, app.ErrValidationFailed) || len(result.Errors) != 1 || result.Errors[0].Code != code || result.Errors[0].Severity != "error" {
+			t.Fatalf("journal warning did not stop import: %+v, %v", result, err)
+		}
+	}
+}
+
 func TestOpenProjectImportDryRunFromFile(t *testing.T) {
 	service := app.NewOpenProjectImportService(filestore.New("../../examples/small-team"))
 

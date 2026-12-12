@@ -256,6 +256,11 @@ class ExitCodeFromOkTest(unittest.TestCase):
     def project(self, tmp, tasks):
         os.makedirs(os.path.join(tmp, "canonical"))
         os.makedirs(os.path.join(tmp, ".replan"))
+        for name in ("actors", "resources", "resource_pools", "resource_demands", "capacities", "availability"):
+            with open(os.path.join(tmp, "canonical", name + ".yaml"), "w") as fh:
+                yaml.safe_dump({name: []}, fh)
+        with open(os.path.join(tmp, ".replan", "policy.yaml"), "w") as fh:
+            yaml.safe_dump({"policy": {}}, fh)
         with open(os.path.join(tmp, ".replan", "project.yaml"), "w") as fh:
             yaml.safe_dump({"project": {"source_profiles": [{
                 "id": "openproject.demo",
@@ -328,6 +333,9 @@ class ExitCodeFromOkTest(unittest.TestCase):
             def do_POST(self):
                 self.consume()
                 forms.append(state["status"])
+                if drift == "local" and len(forms) == 2:
+                    with open(os.path.join(tmp, "canonical", "tasks.yaml"), "w") as fh:
+                        yaml.safe_dump({"tasks": [{"id": "task.a", "title": "A", "tracking_status": "blocked"}]}, fh)
                 if drift == "after_form":
                     state["lock"] += 1
                 self.reply({"_embedded": {"schema": {"status": {"_links": {
@@ -403,6 +411,30 @@ class ExitCodeFromOkTest(unittest.TestCase):
         self.assertEqual(out["error_codes"], ["usage_error"])
         self.assertEqual(out["mode"], "invalid")
 
+    def test_sync_wrappers_refuse_pending_before_http(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bindings = self.project(tmp, [])
+            journal = os.path.join(tmp, ".replan", "commit-pending")
+            os.mkdir(journal)
+            for helper in ("push-openproject-date-drift", "push-openproject-status-drift", "accept-openproject-soft-drift"):
+                with self.subTest(helper=helper):
+                    proc = subprocess.run(
+                        [os.path.join(ROOT, "scripts", helper + ".sh")],
+                        capture_output=True, text=True, timeout=30,
+                        env={
+                            "PATH": os.environ["PATH"], "TMPDIR": tmp,
+                            "REPLAN_BIN": os.environ["REPLAN_BIN"], "REPLAN_PROJECT": tmp,
+                            "REPLAN_OPENPROJECT_PROJECT_ID": "demo", "REPLAN_OPENPROJECT_BINDINGS_PATH": bindings,
+                            "REPLAN_OPENPROJECT_BASE_URL": "http://127.0.0.1:9", "REPLAN_APPLY": "1",
+                            "REPLAN_OPENPROJECT_TOKEN_ENV": "TEST_TOKEN", "TEST_TOKEN": "offline",
+                        },
+                    )
+                    out = json.loads(proc.stdout)
+                    self.assertEqual(proc.returncode, 11, out)
+                    self.assertEqual(out["error_codes"], ["interrupted_commit_pending"])
+                    self.assertIn("preview", str(out["operator_next_steps"]))
+                    self.assertTrue(os.path.isdir(journal))
+
     def test_date_push_wrapper_passes_named_runtime_artifacts(self):
         task = {
             "id": "task.a", "title": "A", "tracking_status": "in_progress",
@@ -424,6 +456,7 @@ class ExitCodeFromOkTest(unittest.TestCase):
                     "PATH": os.environ["PATH"], "TMPDIR": tmp,
                     "REPLAN_PROJECT": tmp, "REPLAN_OPENPROJECT_PROJECT_ID": "demo",
                     "REPLAN_OPENPROJECT_IMPORT_JSON": imp,
+                    "REPLAN_BIN": os.environ["REPLAN_BIN"],
                     "REPLAN_OPENPROJECT_BINDINGS_PATH": bindings,
                     "REPLAN_OPENPROJECT_BASE_URL": "", "REPLAN_APPLY": "",
                 },
@@ -796,6 +829,17 @@ class ExitCodeFromOkTest(unittest.TestCase):
         )
         self.assertEqual(out["actions"][0]["final_openproject_status"], "Developed")
         self.assertEqual(state["status"], "Developed")
+
+    def test_forward_path_rechecks_local_status_after_each_form(self):
+        code, out, patches, forms, _ = self.status_path_case(
+            current="New", tracking_status="review_ready", apply="1", drift="local",
+            transitions={"New": ("In progress",), "In progress": ("Developed",)},
+        )
+        self.assertEqual((code, forms), (7, ["New", "In progress"]), out)
+        self.assertEqual([patch["to"] for patch in patches], ["In progress"])
+        self.assertEqual(len(out["applied_so_far"]), 1)
+        self.assertEqual(out["failed_step"]["to"], "Developed")
+        self.assertIn("preview", str(out["operator_next_steps"]))
 
     def test_status_push_forward_uses_direct_target_when_allowed(self):
         code, out, patches, forms, _ = self.status_path_case(
@@ -1372,7 +1416,7 @@ class ExitCodeFromOkTest(unittest.TestCase):
         self.check_second_date("preflight")
 
     def test_date_push_stops_on_second_lock_or_date_drift(self):
-        for drift in ("lock", "date", "owner", "receipt", "conflict"):
+        for drift in ("lock", "date", "owner", "receipt", "conflict", "plan", "dependencies", "pending"):
             with self.subTest(drift=drift):
                 self.check_second_date(drift)
 
@@ -1407,6 +1451,13 @@ class ExitCodeFromOkTest(unittest.TestCase):
                     return self.reply({"id": 2, "lockVersion": 3, "startDate": "2026-10-20", "dueDate": "2026-10-20",
                                        "_links": {"project": {"href": "/api/v3/projects/10"}}})
                 if wp_id == "2" and get_counts[wp_id] == 2 and drift not in ("receipt", "conflict"):
+                    if drift == "plan":
+                        with open(os.path.join(tmp, "canonical", "current_plan.yaml"), "w") as fh:
+                            yaml.safe_dump({"current_plan": {"included_tasks": []}}, fh)
+                    if drift == "dependencies":
+                        os.unlink(os.path.join(tmp, "canonical", "dependencies.yaml"))
+                    if drift == "pending":
+                        os.mkdir(os.path.join(tmp, ".replan", "commit-pending"))
                     if drift == "owner":
                         return self.reply(demo_wp(wp_id, 3, startDate="2026-10-20", dueDate="2026-10-20",
                                                   _embedded={"project": {"id": 10}}))

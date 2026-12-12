@@ -1,18 +1,60 @@
-"""Read and write the ignored OpenProject private binding layer."""
+"""Read local sync inputs and manage the ignored OpenProject binding layer."""
 
 import datetime as dt
+import json
 import os
+import re
+import subprocess
 import tempfile
 from contextlib import contextmanager
 
 import yaml
 
 from helper_envelope import OpenProjectWriteGuard
-from platform_compat import exclusive_file_lock
+from platform_compat import exclusive_file_lock, resolve_windows_executable
 
 
 ROOT_KEY = "openproject_private_bindings"
 LIST_KEYS = ("tasks", "dependencies", "resources")
+
+
+class SyncInputs:
+    """Read the local side of a binding under the CLI shared lock."""
+
+    def __init__(self, project, *, include_plan=False, binary=None):
+        binary = binary or os.environ.get("REPLAN_BIN") or "replan"
+        self.command = [resolve_windows_executable(binary), "project", "sync-inputs",
+                        "--project", project, "--format", "json"]
+        self.collections = ["tasks"]
+        if include_plan:
+            self.command.append("--include-plan")
+            self.collections.extend(["included_tasks", "dependencies"])
+        self.expected, self.digest = self._read()
+
+    def _read(self):
+        try:
+            proc = subprocess.run(self.command, capture_output=True, text=True, encoding="utf-8")
+            answer = json.loads(proc.stdout)
+            result = answer.get("result") or {}
+            if proc.returncode or answer.get("ok") is not True or answer.get("errors"):
+                raise OpenProjectWriteGuard(f"Local sync inputs unavailable: {answer.get('errors')}. Preview again.")
+            digest = result.get("task_digest")
+            if not re.fullmatch("[0-9a-f]{64}", digest or ""):
+                raise TypeError("missing task digest")
+            inputs = {key: result[key] for key in self.collections}
+            if any(not isinstance(rows, list) for rows in inputs.values()):
+                raise TypeError("missing sync list")
+            return inputs, digest
+        except OpenProjectWriteGuard:
+            raise
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise OpenProjectWriteGuard(f"Cannot verify local sync inputs. Preview again. {exc}") from exc
+
+    def verify(self):
+        current, digest = self._read()
+        if current != self.expected:
+            raise OpenProjectWriteGuard("Local sync inputs changed. Review the project and preview again.")
+        return digest
 
 
 def dependency_expected_in_openproject(dependency):

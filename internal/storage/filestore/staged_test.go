@@ -363,6 +363,15 @@ func TestPlanningServicesRejectPendingCommitForDirectStoreCallers(t *testing.T) 
 	if err == nil || len(result.Resources) != 0 || !hasDiagnostic(result.Errors, "interrupted_commit_pending") {
 		t.Fatalf("workload computed from a pending commit: %+v, %v", result, err)
 	}
+	for _, dryRun := range []bool{true, false} {
+		imported, err := app.NewOpenProjectImportService(store).Import(context.Background(), app.OpenProjectImportRequest{
+			FromFile: "must-not-be-read.json", DryRun: dryRun,
+		})
+		if err == nil || len(imported.Errors) != 1 || !hasDiagnostic(imported.Errors, "interrupted_commit_pending") ||
+			len(imported.TaskCandidates) != 0 || len(imported.PlannedWrites) != 0 || imported.Applied {
+			t.Fatalf("OpenProject import advanced past a pending commit: %+v, %v", imported, err)
+		}
+	}
 	ws, diagnostics := store.Load(context.Background())
 	if ws.Project.ID == "" || !hasDiagnostic(diagnostics, "interrupted_commit_pending") {
 		t.Fatalf("diagnostic load lost project or warning: %v", diagnostics)

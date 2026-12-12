@@ -255,6 +255,11 @@ func TestPlanningCommandsRefusePartiallyInstalledCommit(t *testing.T) {
 		json bool
 	}{
 		{"workload", []string{"workload", "--resource", "--project", "--raw"}, true},
+		{"sync-inputs", []string{"project", "sync-inputs", "--include-plan"}, true},
+		{"openproject-preview", []string{"import", "openproject", "--dry-run"}, true},
+		{"openproject-snapshot", []string{"import", "openproject", "--from-file", outsideFile}, true},
+		{"sync-evidence", []string{"evidence", "add", "--expect-tasks", "old", "--apply"}, true},
+		{"sync-dates", []string{"task", "set-dates", "--expect-tasks", "old", "--apply"}, true},
 		{"next", []string{"next", "--format", "json"}, true},
 		{"report-state", []string{"report", "state", "--format", "json"}, true},
 		{"report-weekly", []string{"report", "weekly", "--week", "2026-W28", "--write"}, false},
@@ -342,6 +347,8 @@ func TestPlanningReadDoesNotCreateFirstLock(t *testing.T) {
 	before := snapshotProjectFiles(t, project)
 	for _, args := range [][]string{
 		{"workload", "--project", project},
+		{"project", "sync-inputs", "--include-plan", "-p", project},
+		{"import", "openproject", "--dry-run", "-p", project, "--from-file", "../../examples/imports/openproject/work-packages.sample.json"},
 		{"scenario", "diff", "-p", project, "scenario.ivan-unavailable-week-28"},
 		{"estimate", "backtest", "--all-baselines", "-p", project, "--resource", "resource.human.ivan", "--unit", "hours"},
 	} {

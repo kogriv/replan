@@ -68,7 +68,7 @@ class SoftDriftAcceptTest(unittest.TestCase):
                 "source_id": "1", "title": "A", "mapped_status": "in_progress",
                 "source_status": "In progress", "start_date": "2026-07-08", "due_date": "2026-07-12",
             }]))
-            proc = self.run_module(project, bindings, imported, "/not/used", actor="actor.human.operator")
+            proc = self.run_module(project, bindings, imported, os.environ["REPLAN_BIN"], actor="actor.human.operator")
             out = json.loads(proc.stdout)
             self.assertEqual(proc.returncode, 0, out)
             self.assertEqual(out["actor"], "actor.human.operator")
@@ -123,17 +123,12 @@ class SoftDriftAcceptTest(unittest.TestCase):
                 self.assertEqual(handle.read(), before)
             self.assertNotIn("evidence_item", out)
 
-    def test_partial_failure_reports_applied_so_far_and_exits_seven(self):
+    def test_date_edit_after_last_read_preserves_concurrent_change_and_confirmed_prefix(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = os.path.join(tmp, "project")
-            os.makedirs(os.path.join(project, "canonical"))
-            with open(os.path.join(project, "canonical", "tasks.yaml"), "w", encoding="utf-8") as handle:
-                yaml.safe_dump({"tasks": [
-                    {"id": "task.a", "planned_start": "2026-10-20"},
-                    {"id": "task.b", "planned_start": "2026-10-20"},
-                ]}, handle)
+            shutil.copytree(os.path.join(ROOT, "examples", "small-team"), project)
             bindings = os.path.join(tmp, "bindings.yaml")
-            write_bindings(bindings, ["task.a", "task.b"])
+            write_bindings(bindings, ["task.offline.repair-pump", "task.op.1234"])
             imported = os.path.join(tmp, "import.json")
             write_json(imported, import_document([
                 {"source_id": "1", "title": "A", "start_date": "2026-10-21"},
@@ -141,18 +136,44 @@ class SoftDriftAcceptTest(unittest.TestCase):
             ]))
             binary = os.path.join(tmp, "replan")
             with open(binary, "w", encoding="utf-8") as handle:
-                handle.write("#!/usr/bin/env python3\nimport json, sys\n"
+                handle.write("#!/usr/bin/env python3\nimport sys, os, yaml\n"
                              "args = sys.argv[1:]\n"
-                             "if args[:2] == ['task', 'set-dates'] and args[args.index('--task') + 1] == 'task.b':\n"
-                             " print(json.dumps({'ok': False, 'errors': [{'code': 'forced_failure'}]})); sys.exit(2)\n"
-                             "print(json.dumps({'ok': True, 'result': {'applied': True}}))\n")
+                             "if args[:2] == ['task', 'set-dates'] and args[args.index('--task') + 1] == 'task.op.1234':\n"
+                             " path = os.path.join(os.environ['REPLAN_PROJECT'], 'canonical', 'tasks.yaml')\n"
+                             " with open(path) as fh: doc = yaml.safe_load(fh)\n"
+                             " doc['tasks'][1]['planned_start'] = '2026-10-25'\n"
+                             " with open(path, 'w') as fh: yaml.safe_dump(doc, fh)\n"
+                             "os.execv(os.environ['REPLAN_BIN'], [os.environ['REPLAN_BIN'], *args])\n")
             os.chmod(binary, os.stat(binary).st_mode | stat.S_IEXEC)
             proc = self.run_module(project, bindings, imported, binary, apply="1", actor="actor.human.operator")
             out = json.loads(proc.stdout)
             self.assertEqual(proc.returncode, 7, out)
             self.assertEqual([item["action"] for item in out["applied_so_far"]], ["evidence_add", "task_set_dates"])
-            self.assertEqual(out["applied_so_far"][1]["task_id"], "task.a")
-            self.assertEqual(out["failed_step"]["task_id"], "task.b")
+            self.assertEqual(out["applied_so_far"][1]["task_id"], "task.offline.repair-pump")
+            self.assertEqual(out["failed_step"]["task_id"], "task.op.1234")
+            self.assertIn("stale_sync_state", str(out["errors"]))
+            tasks = yaml.safe_load(read_text(os.path.join(project, "canonical", "tasks.yaml")))["tasks"]
+            self.assertEqual([row["planned_start"] for row in tasks], ["2026-10-21", "2026-10-25"])
+
+    def test_pending_or_unavailable_tasks_refuse_even_empty_import(self):
+        for fault in ("pending", "missing", "empty_document", "valid_empty"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as tmp:
+                project = os.path.join(tmp, "project")
+                shutil.copytree(os.path.join(ROOT, "examples", "small-team"), project)
+                tasks = os.path.join(project, "canonical", "tasks.yaml")
+                if fault == "pending":
+                    os.mkdir(os.path.join(project, ".replan", "commit-pending"))
+                elif fault == "missing":
+                    os.unlink(tasks)
+                else:
+                    write_json(tasks, {} if fault == "empty_document" else {"tasks": []})
+                imported = os.path.join(tmp, "import.json")
+                write_json(imported, import_document([]))
+                proc = self.run_module(project, os.path.join(tmp, "bindings.yaml"), imported,
+                                       os.environ["REPLAN_BIN"], apply="1", actor="actor.human.operator")
+                out = json.loads(proc.stdout)
+                self.assertEqual(proc.returncode, 0 if fault == "valid_empty" else 11, out)
+                self.assertNotIn("evidence_item", out)
 
 
 if __name__ == "__main__":

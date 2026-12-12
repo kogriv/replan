@@ -319,8 +319,8 @@ lock within the wait limit, so leave the lock file in place and retry the
 complete command.
 
 Canonical applies journal the validated file set in
-`.replan/commit-pending/` before replacing project files. The next locked
-write completes an interrupted commit before loading the project and reports
+`.replan/commit-pending/` before replacing project files. The next ordinary
+canonical write completes an interrupted commit before loading the project and reports
 `recovered_commit`. Planning reads and exports refuse with
 `interrupted_commit_pending` and exit 5. Validation and audit can still inspect
 the project. Use `bin/replan project recover --project
@@ -434,6 +434,24 @@ the expected state before a write. Review the
 binding, owning project and live fields, then run a fresh preview. Exit 11
 means the check stopped the run before any writes. Exit 7 means earlier
 writes were confirmed. Inspect `applied_so_far` and `failed_step`.
+
+OpenProject import, date and status push, and soft-date acceptance refuse
+an interrupted commit or an unreadable local project. They never replay a
+journal. Resolve the local problem using the recovery procedure above and
+run a fresh dry run. Keep the helper scripts and CLI from the same kit.
+
+The helpers use `bin/replan project sync-inputs --project "$REPLAN_PROJECT"`
+to read tasks under a shared lock. Date push adds `--include-plan` for plan
+membership and dependencies. Each PATCH, including each forward status
+step, gets a fresh local check after the remote checks. Soft acceptance
+passes the expected task digest to `evidence add` and `task set-dates`.
+Each command checks it under its writer lock, including dates that were
+previously absent. Evidence may already exist when a later date write stops.
+Review the confirmed steps before retrying.
+
+No project lock spans an HTTP request. A local change can still occur
+between the final check and a remote write. Use one operator at a time
+and check drift after applying. Preview and apply each read a new plan.
 
 On HTTP 409, stop and re-preview. A timeout or an unexpected saved response
 can leave the failed step marked `may_have_been_applied`. Check that package

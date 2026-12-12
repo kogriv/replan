@@ -42,12 +42,18 @@ class CancelledOpenProjectDependenciesTest(unittest.TestCase):
                 {"kind": "task", "id": "task.b"},
             ]}},
             "resources.yaml": {"resources": []},
+            "actors.yaml": {"actors": []},
+            "resource_pools.yaml": {"resource_pools": []},
+            "capacities.yaml": {"capacities": []},
+            "availability.yaml": {"availability": []},
             "resource_demands.yaml": {"resource_demands": []},
         }
         for name, document in documents.items():
             with open(os.path.join(canonical, name), "w", encoding="utf-8") as handle:
                 yaml.safe_dump(document, handle)
         os.makedirs(os.path.join(path, ".replan"))
+        with open(os.path.join(path, ".replan", "policy.yaml"), "w") as handle:
+            yaml.safe_dump({"policy": {}}, handle)
         with open(os.path.join(path, ".replan", "project.yaml"), "w", encoding="utf-8") as handle:
             yaml.safe_dump({"project": {"source_profiles": [{
                 "id": "openproject.test", "source": "openproject",

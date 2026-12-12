@@ -4,7 +4,6 @@ import json
 import os
 import subprocess
 
-import yaml
 import helper_envelope
 import openproject_bindings
 from openproject_http import Settings
@@ -39,19 +38,16 @@ result = data.get("result") or {}
 warnings = data.get("warnings") or result.get("warnings") or []
 errors = data.get("errors") or result.get("errors") or []
 
-def load_yaml(path):
-    with open(path, encoding="utf-8") as fh:
-        return yaml.safe_load(fh) or {}
-
 def as_text(value):
     if value is None:
         return ""
     return str(value)
 
-tasks_path = os.path.join(project_path, "canonical", "tasks.yaml")
-tasks_doc = load_yaml(tasks_path)
-tasks = tasks_doc.get("tasks") or []
+local = openproject_bindings.SyncInputs(project_path, binary=args.replan_bin)
+tasks = local.expected["tasks"]
 task_by_id = {task.get("id", ""): task for task in tasks if task.get("id", "")}
+if len(tasks) != len(task_by_id):
+    raise helper_envelope.OpenProjectWriteGuard("Ambiguous local tasks. Preview again.")
 
 bindings_loaded = os.path.exists(bindings_path)
 task_id_by_wp = {}
@@ -121,6 +117,8 @@ def run_replan(command):
         answer = {}
     if proc.returncode != 0 or answer.get("ok") is not True:
         details = answer.get("errors") or proc.stderr.strip() or proc.stdout.strip() or f"exit {proc.returncode}"
+        if proc.returncode == 5:
+            raise helper_envelope.OpenProjectWriteGuard(f"Local sync refused: {details}. Preview again.")
         raise RuntimeError(f"RePlan command failed: {details}")
     return answer
 
@@ -132,7 +130,7 @@ if mode == "apply" and not actor:
         kind="env", target_id="REPLAN_ACTOR",
     ))
 
-if mode == "apply" and not errors and not unmatched_candidates and date_changes:
+if mode == "apply" and data.get("ok") is True and not errors and not unmatched_candidates and date_changes:
     now = datetime.now().astimezone()
     observed = now.isoformat(timespec="seconds")
     stamp = now.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -156,7 +154,7 @@ if mode == "apply" and not errors and not unmatched_candidates and date_changes:
     ]
     for task_id in changed_tasks:
         evidence_command.extend(["--target", f"task:{task_id}"])
-    evidence_command.extend(["--apply", "--format", "json"])
+    evidence_command.extend(["--expect-tasks", local.digest, "--apply", "--format", "json"])
     run_replan(evidence_command)
     partial_apply.applied(evidence_action)
 
@@ -179,8 +177,12 @@ if mode == "apply" and not errors and not unmatched_candidates and date_changes:
                 command.extend(["--planned-finish", change["to"]])
         command.extend(["--apply", "--format", "json"])
         partial_apply.attempting(action)
+        command.extend(["--expect-tasks", local.verify()])
         partial_apply.writing()
         run_replan(command)
+        for change in task_changes:
+            field = "planned_start" if change["op"] == "update_task_planned_start" else "planned_finish"
+            task_by_id[task_id][field] = change["to"]
         applied.extend(task_changes)
         partial_apply.applied(action)
 

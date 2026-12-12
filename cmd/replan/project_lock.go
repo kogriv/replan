@@ -27,7 +27,7 @@ type projectWriteIntent struct {
 	clean       bool // Require a settled journal even for exclusive artifact publication.
 }
 
-// Only real state writes recover. Ordinary previews (including live imports)
+// Only real state writes recover. Ordinary previews
 // stay unlocked. Planning previews instead require a consistent read.
 func lockProjectMutation(command, projectPath, format string, write bool, stdout, stderr *os.File) (*projectWriteLock, int) {
 	intent := projectWriteIntent{command: command, projectPath: projectPath, format: strings.ToLower(format), write: write && !bindingsLayerActive()}

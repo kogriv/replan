@@ -346,8 +346,8 @@ files.
 
 Canonical `--apply` commands, import snapshot writes, proposal-candidate
 writes, project-local report/export artifacts and project-local TaskJuggler
-artifacts take the lock. Dry runs, read-only commands and artifacts written
-outside the project do not. A writer polls the non-blocking platform lock for
+artifacts take the write lock. Planning reads and previews share the lock
+as described below. A writer polls the non-blocking platform lock for
 up to 30 seconds. `REPLAN_LOCK_TIMEOUT_SECONDS` may set a different positive
 timeout, including fractional seconds for tests.
 
@@ -365,7 +365,8 @@ file list. `replan project recover --apply` performs the same replay
 explicitly. Full-file atomic replacement and missing-file-tolerant removals
 make replay idempotent.
 
-Workload, reports (including `next` and dashboard), tracking suggestions,
+OpenProject import (including snapshot writes), `project sync-inputs`,
+workload, reports (including `next` and dashboard), tracking suggestions,
 estimate reads and previews, exports, and TaskJuggler reads refuse a pending
 journal with `interrupted_commit_pending` and conflict exit code `5`. The
 error gives the command `replan project recover --project <path> --apply`.
@@ -1482,6 +1483,7 @@ Implemented command flags:
 replan project migrate --project -p --bindings --actor --reason --occurred-at --apply --dry-run --format
 replan project format --project -p --bindings --actor --reason --apply --dry-run --format
 replan project recover --project -p --bindings --apply --dry-run --format
+replan project sync-inputs --project -p --bindings --include-plan --format
 replan project set-calibration --project -p --bindings --require-measurement --clear-require-measurement --actor --reason --evidence --occurred-at --apply --dry-run --format
 replan project set-status-date --project -p --bindings --date --actor --reason --occurred-at --apply --dry-run --format
 ```
@@ -1490,9 +1492,22 @@ replan project set-status-date --project -p --bindings --date --actor --reason -
 replan project migrate --project <path> --actor <id> [--reason <text>] [--occurred-at <RFC3339>] (--dry-run|--apply) [--format json|markdown]
 replan project format --project <path> --actor <id> --reason <text> (--dry-run|--apply) [--format json|text]
 replan project recover --project <path> (--dry-run|--apply) [--format json|markdown|text]
+replan project sync-inputs --project <path> [--include-plan] [--format json]
 replan project set-calibration --project <path> (--require-measurement <resource-id> [--require-measurement <resource-id> ...] | --clear-require-measurement) --actor <id> [--reason <text>] [--evidence <id>] [--occurred-at <RFC3339>] (--dry-run|--apply) [--format json|markdown]
 replan project set-status-date --project <path> --date <YYYY-MM-DD|today> --actor <id> [--reason <text>] [--occurred-at <RFC3339>] (--dry-run|--apply) [--format json|markdown]
 ```
+
+`project sync-inputs` is a read-only JSON command for the OpenProject
+helpers. It returns `tasks` and their SHA-256 `task_digest` under one shared
+lock. With `--include-plan` the same read includes `included_tasks` and
+`dependencies`. The digest covers the tasks only, not the whole project,
+private binding file, remote work packages or approval of a prior preview.
+
+The soft-date helper passes `--expect-tasks <task_digest>` to `evidence add`
+and `task set-dates`. The check and the write share one writer lock. An
+explicitly empty value is invalid. A mismatch returns `stale_sync_state`
+(conflict, exit 5). Guarded writes refuse an interrupted journal instead of
+recovering it. Without this option the ordinary recovery rules still apply.
 
 `project migrate` reports `from_version`, the binary's current `to_version`,
 the ordered migration steps and planned writes. Missing `format_version`
@@ -2422,7 +2437,7 @@ replan task set-dates --project examples/small-team --task task.op.1234 \
 Implemented command flags:
 
 ```text
-replan task set-dates --project -p --bindings --format --actor --apply --dry-run --evidence --occurred-at --planned-finish --planned-start --reason --task
+replan task set-dates --project -p --bindings --format --actor --apply --dry-run --evidence --expect-tasks --occurred-at --planned-finish --planned-start --reason --task
 ```
 
 Rules:
@@ -2583,7 +2598,7 @@ replan evidence add --project examples/small-team \
 Implemented command flags:
 
 ```text
-replan evidence add --project -p --bindings --format --actor --apply --confidence --dry-run --id --observed-at --source --subtype --summary --target --type --url
+replan evidence add --project -p --bindings --format --actor --apply --confidence --dry-run --expect-tasks --id --observed-at --source --subtype --summary --target --type --url
 ```
 
 Rules:
@@ -2903,6 +2918,10 @@ Rules:
 - like the implemented OpenProject import, GitHub snapshot writing has no
   `--apply` flag: `--dry-run` previews and omitting it writes the staged
   snapshot. This write does not mutate canonical state;
+- Live OpenProject import releases its initial read lock before HTTP and
+  compares the local workspace again under lock before returning a plan or
+  publishing a snapshot. A concurrent change can invalidate the result.
+  Do not consume candidates from a failed import.
 - OpenProject import supports both `--from-file --dry-run` and API-backed
   `--profile <id> --dry-run`;
 - OpenProject import may include time entries as read-only

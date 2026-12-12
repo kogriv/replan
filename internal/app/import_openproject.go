@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -450,7 +451,7 @@ func NewOpenProjectImportService(loader WorkspaceLoader) OpenProjectImportServic
 }
 
 func (s OpenProjectImportService) Import(ctx context.Context, req OpenProjectImportRequest) (OpenProjectImportResult, error) {
-	ws, loadDiags := s.loader.Load(ctx)
+	ws, loadDiags := loadPlanningWorkspace(ctx, s.loader)
 	result := OpenProjectImportResult{
 		DryRun:                   req.DryRun,
 		Source:                   "openproject",
@@ -469,6 +470,15 @@ func (s OpenProjectImportService) Import(ctx context.Context, req OpenProjectImp
 			Retries:           req.RequestRetries,
 			RetryDelaySeconds: req.RequestRetryDelaySeconds,
 		},
+	}
+	// A diagnostic-only loader may still return the workspace with a journal
+	// warning. Never use that workspace to select a profile or map candidates.
+	for _, diagnostic := range loadDiags {
+		if diagnostic.Code == "interrupted_commit_pending" || diagnostic.Code == "commit_journal_unavailable" {
+			diagnostic.Severity = "error"
+			result.Errors = append(result.Errors, diagnostic)
+			return result, ErrValidationFailed
+		}
 	}
 	appendLoadDiagnostics(&result.Warnings, &result.Errors, loadDiags)
 	if !req.DryRun && strings.TrimSpace(req.FromFile) == "" && ws.Project.EffectiveOpenProjectIDs() == domain.OpenProjectIDsPrivateBindings {
@@ -594,6 +604,16 @@ func (s OpenProjectImportService) Import(ctx context.Context, req OpenProjectImp
 			Severity: "warning",
 			Target:   Target{Kind: "import", ID: req.FromFile},
 		})
+	}
+	if sourceMode == "api" {
+		// All HTTP reads are complete. The CLI keeps this second lock through
+		// snapshot publication, including the comparison with the initial view.
+		current, diagnostics := loadPlanningWorkspace(ctx, s.loader)
+		if !reflect.DeepEqual(current, ws) || !reflect.DeepEqual(diagnostics, loadDiags) {
+			appendLoadDiagnostics(&result.Warnings, &result.Errors, diagnostics)
+			result.Errors = append(result.Errors, Diagnostic{Code: "stale_sync_state", Severity: "error", Message: "Local project changed during import. Preview again."})
+			return result, ErrValidationFailed
+		}
 	}
 	if err := s.finishOpenProjectSnapshot(req, selectedProfile, rawJSON, importedAt, &result); err != nil {
 		return result, err

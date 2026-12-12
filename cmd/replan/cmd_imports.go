@@ -10,6 +10,8 @@ import (
 
 	"github.com/kogriv/replan/internal/app"
 	"github.com/kogriv/replan/internal/buildinfo"
+	"github.com/kogriv/replan/internal/domain"
+	"github.com/kogriv/replan/internal/storage/filestore"
 )
 
 func runImport(args []string, stdout, stderr *os.File) int {
@@ -128,6 +130,35 @@ func runImportGitHub(args []string, stdout, stderr *os.File) int {
 	return printScenarioEnvelope(stdout, stderr, *format, env, err)
 }
 
+// A file import can keep its lock. Live imports release the initial reader
+// before HTTP and acquire the publication lock on the final planning load.
+type openProjectImportStore struct {
+	filestore.Store
+	intent          projectWriteIntent
+	stdout, stderr  *os.File
+	lock            *projectWriteLock
+	code            int
+	initialLiveRead bool
+}
+
+func (s *openProjectImportStore) LoadPlanning(ctx context.Context) (domain.Workspace, []app.Diagnostic) {
+	intent := s.intent
+	if s.initialLiveRead {
+		intent.write = false
+		s.initialLiveRead = false
+		defer func() { s.lock.close(); s.lock = nil }()
+	}
+	s.lock, s.code = lockProjectCommand(s.stdout, s.stderr, intent)
+	if s.code != exitSuccess {
+		return domain.Workspace{}, []app.Diagnostic{{Code: "sync_lock_failed", Severity: "error"}}
+	}
+	ws, diagnostics := s.Store.LoadPlanning(ctx)
+	if ws.Tasks == nil && len(diagnostics) == 0 {
+		diagnostics = append(diagnostics, app.Diagnostic{Code: "missing_sync_inputs", Severity: "error", Message: "Local task list is unavailable. Preview again after restoring it."})
+	}
+	return ws, diagnostics
+}
+
 func runImportOpenProject(args []string, stdout, stderr *os.File) int {
 	fs := newCLIFlagSet("import openproject")
 	defaultRequestTimeout, defaultRequestTimeoutErr := defaultOpenProjectRequestTimeoutSeconds()
@@ -187,12 +218,13 @@ func runImportOpenProject(args []string, stdout, stderr *os.File) int {
 			return code
 		}
 	}
-	lock, code := lockProjectMutation(fs.Name(), *projectPath, *format, !*dryRun, stdout, stderr)
-	if code != exitSuccess {
-		return code
+	store := &openProjectImportStore{
+		Store: newStore(*projectPath), stdout: stdout, stderr: stderr,
+		intent:          projectWriteIntent{command: fs.Name(), projectPath: *projectPath, format: strings.ToLower(*format), clean: true, write: !*dryRun},
+		initialLiveRead: strings.TrimSpace(*fromFile) == "",
 	}
-	defer lock.close()
-	result, err := app.NewOpenProjectImportService(newStore(*projectPath)).Import(context.Background(), app.OpenProjectImportRequest{
+	defer func() { store.lock.close() }()
+	result, err := app.NewOpenProjectImportService(store).Import(context.Background(), app.OpenProjectImportRequest{
 		FromFile:                 *fromFile,
 		DryRun:                   *dryRun,
 		Profile:                  *profile,
@@ -215,6 +247,12 @@ func runImportOpenProject(args []string, stdout, stderr *os.File) int {
 		RequestRetries:           *requestRetries,
 		RequestRetryDelaySeconds: *requestRetryDelay,
 	})
+	if store.code != exitSuccess {
+		return store.code
+	}
+	if stale := firstDiagnostic(result.Errors, "stale_sync_state"); stale != nil {
+		return printProjectConflict(stdout, stderr, store.intent, stale)
+	}
 	env := envelope{
 		OK:          err == nil && len(result.Errors) == 0,
 		Command:     "import openproject",

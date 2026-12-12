@@ -100,6 +100,10 @@ func checkCleanCommit(stdout, stderr *os.File, intent projectWriteIntent) int {
 	if diagnostic == nil {
 		return exitSuccess
 	}
+	return printProjectConflict(stdout, stderr, intent, diagnostic)
+}
+
+func printProjectConflict(stdout, stderr *os.File, intent projectWriteIntent, diagnostic *app.Diagnostic) int {
 	if intent.format != "json" {
 		fmt.Fprintf(stderr, "%s: %s\n", diagnostic.Code, diagnostic.Message)
 		return exitConflict
@@ -256,6 +260,7 @@ func printUsage(out *os.File) {
 	fmt.Fprintln(out, "  replan actor set-name --project <path> --actor-id <actor-id> --name <name> --reason <text> --actor <id> --evidence <id> [--occurred-at <RFC3339>] (--dry-run|--apply) [--format json|text]")
 	fmt.Fprintln(out, "  replan capacity set --project <path> --resource <resource-id> --unit <unit> --amount <n> [--period week] [--effective-from <YYYY-MM-DD>] --actor <id> [--evidence <id>] (--dry-run|--apply) [--format json|text]")
 	fmt.Fprintln(out, "  replan task add --project <path> --id <task-id> --title <title> [--description <text>] [--type <type>] [--planned-start <YYYY-MM-DD>] [--planned-finish <YYYY-MM-DD>] [--priority <1..1000>] [--lead-time-working-days <n>|--lead-time-calendar-days <n>] [--lead-time-reason <text>] [--tag <tag> ...] [--assignee <resource-id>] [--after <task-id>] --demand <SUFFIX=RESOURCE_ID:AMOUNT:UNIT[:ROLE]> [--demand ...] --actor <id> --evidence <id> [--occurred-at <RFC3339>] (--dry-run|--apply) [--format json|text] (--after sets plan order, not a dependency; use dependency add; this does not create an OpenProject work package)")
+	fmt.Fprintln(out, "  replan project sync-inputs --project <path> [--include-plan] [--format json]")
 	fmt.Fprintln(out, "  replan task set-dates --project <path> --task <task-id> [--planned-start <YYYY-MM-DD>] [--planned-finish <YYYY-MM-DD>] --reason <text> --actor <id> --evidence <id> [--occurred-at <RFC3339>] (--dry-run|--apply) [--format json|text] (push to OpenProject separately with scripts/push-openproject-date-drift.sh)")
 	fmt.Fprintln(out, "  replan task set-scheduling --project <path> --task <task-id> [--priority <1..1000>|--clear-priority] [--lead-time-working-days <n>|--lead-time-calendar-days <n>|--clear-lead-time] [--lead-time-reason <text>] --reason <text> --actor <id> --evidence <id> [--occurred-at <RFC3339>] (--dry-run|--apply) [--format json|text]")
 	fmt.Fprintln(out, "  replan task record-actual-window --project <path> --task <task-id> --actor <id> --evidence <id> [--reason <text>] [--occurred-at <RFC3339>] (--dry-run|--apply) [--format json|text]")

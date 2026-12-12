@@ -59,15 +59,28 @@ var canonicalWriteCommands = []string{
 }
 
 type canonicalWriteFlags struct {
-	dryRun *bool
-	apply  *bool
+	dryRun        *bool
+	apply         *bool
+	expectedTasks *string
 }
 
 func addCanonicalWriteFlags(fs *flag.FlagSet) canonicalWriteFlags {
-	return canonicalWriteFlags{
+	flags := canonicalWriteFlags{
 		dryRun: fs.Bool("dry-run", false, "preview without writing canonical state; choose exactly one of --dry-run or --apply (REPLAN_APPLY=1 supplies --apply, but --dry-run wins)"),
 		apply:  fs.Bool("apply", false, "write canonical state; choose exactly one of --dry-run or --apply (REPLAN_APPLY=1 supplies --apply)"),
 	}
+	if fs.Name() == "task set-dates" || fs.Name() == "evidence add" {
+		digest := new(string)
+		flags.expectedTasks = digest
+		fs.Func("expect-tasks", "require the task digest from project sync-inputs and a settled journal", func(value string) error {
+			if value == "" {
+				return fmt.Errorf("empty task digest")
+			}
+			*digest = value
+			return nil
+		})
+	}
+	return flags
 }
 
 // beginCanonicalWrite uses the handler's resolved apply choice for both
@@ -76,6 +89,22 @@ func beginCanonicalWrite(command, projectPath, format string, flags canonicalWri
 	dryRun, code, done := requireCanonicalWriteChoice(command, projectPath, format, flags, stdout, stderr)
 	if done {
 		return false, nil, code, true
+	}
+	if flags.expectedTasks != nil && *flags.expectedTasks != "" {
+		intent := projectWriteIntent{command: command, projectPath: projectPath, format: strings.ToLower(format), clean: true, write: !dryRun}
+		lock, code := lockProjectCommand(stdout, stderr, intent)
+		if code != exitSuccess {
+			return dryRun, nil, code, true
+		}
+		inputs, diagnostic := readSyncInputs(projectPath, false)
+		if diagnostic == nil && inputs.TaskDigest != *flags.expectedTasks {
+			diagnostic = &app.Diagnostic{Code: "stale_sync_state", Severity: "error", Message: "Local tasks changed. Preview again."}
+		}
+		if diagnostic != nil {
+			lock.close()
+			return dryRun, nil, printProjectConflict(stdout, stderr, intent, diagnostic), true
+		}
+		return dryRun, lock, exitSuccess, false
 	}
 	lock, code := lockProjectMutation(command, projectPath, format, !dryRun, stdout, stderr)
 	return dryRun, lock, code, code != exitSuccess

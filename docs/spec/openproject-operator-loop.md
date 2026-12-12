@@ -480,6 +480,21 @@ Expected result:
   blocked date actions still refuse apply even when no date update is planned;
 - after apply, the operator reruns the drift report.
 
+For date and status pushes and dates-only acceptance, local state is
+checked separately from the OpenProject work package. A local conflict
+(CLI exit 5) during import stops the helper before write-back (exit 11).
+For `project_locked`, wait for the other writer. Never remove the lock file.
+For `interrupted_commit_pending`, inspect `project recover --dry-run` and
+review the recovery before applying it. If the journal cannot be read,
+restore access before making a decision. If the plan changed, compare it
+with the live work packages again.
+
+After partial progress (exit 7), inspect `applied_so_far`, `failed_step`
+and the live state first. Evidence can be recorded even when the first
+date update was refused. Repeat the preview, not the old write sequence.
+No project lock is held during an OpenProject request. A final local
+check does not guarantee a transaction spanning the two systems.
+
 Approved first write-back families:
 
 - status drift push for reviewed workflow-safe status updates;

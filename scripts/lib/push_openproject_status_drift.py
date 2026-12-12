@@ -3,7 +3,6 @@ import json
 import os
 import sys
 
-import yaml
 from openproject_http import OpenProjectClient, Settings
 import helper_envelope
 import openproject_bindings
@@ -49,10 +48,6 @@ progression_statuses = tuple(
     for tracking_status in progression_tracking_statuses
 )
 
-def load_yaml(path):
-    with open(path, encoding="utf-8") as fh:
-        return yaml.safe_load(fh) or {}
-
 def as_text(value):
     if value is None:
         return ""
@@ -75,11 +70,12 @@ def allowed_status_state(work_package_id, project, expected, catalog, lock=None)
     allowed = {item.get("href", "") for item in links.get("allowedValues") or [] if item.get("href", "")}
     return wp, allowed
 
-def update_work_package_status(work_package_id, lock_version, status_name, status_href, project):
+def update_work_package_status(work_package_id, lock_version, status_name, status_href, project, local):
     payload = {
         "lockVersion": lock_version,
         "_links": {"status": {"href": status_href}},
     }
+    local.verify()
     partial_apply.writing()
     data = op.patch_checked_work_package(client, work_package_id, project, lock_version, payload)
     try:
@@ -143,7 +139,7 @@ def plan_forward_path(current_status, desired_status, desired_href, allowed_href
     return planned
 
 def apply_forward_path(action, task_id, wp_id, tracking_status, current_status,
-                       desired_status, desired_href, status_hrefs, project):
+                       desired_status, desired_href, status_hrefs, project, local):
     path = []
     expected = action["from_openproject_status"]
     lock = None
@@ -173,7 +169,7 @@ def apply_forward_path(action, task_id, wp_id, tracking_status, current_status,
         }
         partial_apply.attempting(attempted)
         updated = update_work_package_status(
-            wp_id, wp["lockVersion"], next_status, next_href, project
+            wp_id, wp["lockVersion"], next_status, next_href, project, local
         )
         expected, lock = next_status, updated["lockVersion"]
         step = path_step(
@@ -222,7 +218,8 @@ def main():
                 "invalid_openproject_status_map", str(exc),
             )],
         }, helper_envelope.EXIT["validation"])
-    tasks = load_yaml(os.path.join(project_path, "canonical", "tasks.yaml")).get("tasks") or []
+    local = openproject_bindings.SyncInputs(project_path)
+    tasks = local.expected["tasks"]
     task_by_id = {task.get("id", ""): task for task in tasks if task.get("id", "")}
 
     bindings = openproject_bindings.load(bindings_path, required=True)
@@ -311,7 +308,7 @@ def main():
             if mode == "apply":
                 skipped_item = apply_forward_path(
                     action, task_id, wp_id, tracking_status,
-                    current_canonical_status, desired_status, status_href, status_hrefs, project,
+                    current_canonical_status, desired_status, status_href, status_hrefs, project, local,
                 )
                 if skipped_item:
                     skipped.append(skipped_item)
@@ -353,7 +350,7 @@ def main():
                 break
             continue
         if mode == "apply":
-            updated = update_work_package_status(wp_id, wp["lockVersion"], desired_status, status_href, project)
+            updated = update_work_package_status(wp_id, wp["lockVersion"], desired_status, status_href, project, local)
             action["updated_lock_version"] = updated.get("lockVersion")
             action["updated_openproject_status"] = (updated.get("_links", {}).get("status") or {}).get("title", "")
             partial_apply.applied(action)

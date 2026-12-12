@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -9,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/kogriv/replan/internal/app"
+	"github.com/kogriv/replan/internal/domain"
 	"github.com/kogriv/replan/internal/storage/filestore"
 )
 
@@ -19,6 +22,8 @@ func runProject(args []string, stdout, stderr *os.File) int {
 		return exitInvalidUsage
 	}
 	switch args[0] {
+	case "sync-inputs":
+		return runSyncInputs(args[1:], stdout, stderr)
 	case "format":
 		return runProjectFormat(args[1:], stdout, stderr)
 	case "migrate":
@@ -37,6 +42,59 @@ func runProject(args []string, stdout, stderr *os.File) int {
 		printUsage(stderr)
 		return exitInvalidUsage
 	}
+}
+
+type syncInputs struct {
+	Tasks         []domain.Task        `json:"tasks"`
+	TaskDigest    string               `json:"task_digest"`
+	IncludedTasks *[]domain.Ref        `json:"included_tasks,omitempty"`
+	Dependencies  *[]domain.Dependency `json:"dependencies,omitempty"`
+}
+
+// Caller holds the project lock. An explicit empty list is a valid input.
+func readSyncInputs(path string, includePlan bool) (syncInputs, *app.Diagnostic) {
+	ws, diagnostics := newStore(path).LoadPlanning(context.Background())
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Severity == "error" {
+			return syncInputs{}, &diagnostic
+		}
+	}
+	// init omits included_tasks on an empty current plan (omitempty).
+	if ws.CurrentPlan.IncludedTasks == nil && ws.CurrentPlan.ID != "" && len(ws.Tasks) == 0 {
+		ws.CurrentPlan.IncludedTasks = []domain.Ref{}
+	}
+	if ws.Tasks == nil || includePlan && (ws.CurrentPlan.IncludedTasks == nil || ws.Dependencies == nil) {
+		return syncInputs{}, &app.Diagnostic{Code: "missing_sync_inputs", Severity: "error", Message: "Required local sync lists are unavailable. Check tasks and, for date push, included_tasks and dependencies."}
+	}
+	data, err := json.Marshal(ws.Tasks)
+	if err != nil {
+		return syncInputs{}, &app.Diagnostic{Code: "invalid_sync_inputs", Severity: "error", Message: err.Error()}
+	}
+	result := syncInputs{Tasks: ws.Tasks, TaskDigest: fmt.Sprintf("%x", sha256.Sum256(data))}
+	if includePlan {
+		result.IncludedTasks = &ws.CurrentPlan.IncludedTasks
+		result.Dependencies = &ws.Dependencies
+	}
+	return result, nil
+}
+
+func runSyncInputs(args []string, stdout, stderr *os.File) int {
+	fs := newCLIFlagSet("project sync-inputs")
+	path, format := addProjectFormatFlags(fs, "json")
+	includePlan := fs.Bool("include-plan", false, "include plan membership and dependencies for date push")
+	lock, code, done := parsePlanningFlags(fs, args, stdout, stderr)
+	if done {
+		return code
+	}
+	inputs, diagnostic := readSyncInputs(*path, *includePlan)
+	lock.close()
+	if *format != "json" {
+		return printApplyChoiceError(fs.Name(), *path, *format, "unsupported_format", "sync-inputs supports json only", stdout, stderr)
+	}
+	if diagnostic != nil {
+		return printProjectConflict(stdout, stderr, projectWriteIntent{command: fs.Name(), projectPath: *path, format: *format}, diagnostic)
+	}
+	return printScenarioEnvelope(stdout, stderr, *format, envelope{OK: true, Command: fs.Name(), ProjectPath: *path, Result: inputs}, nil)
 }
 
 func runProjectSetCalibration(args []string, stdout, stderr *os.File) int {

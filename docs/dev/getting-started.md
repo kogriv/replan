@@ -266,7 +266,7 @@ retry the complete command after the other writer finishes.
 
 Canonical applies publish a durable `.replan/commit-pending/` journal before
 the first project file is replaced. A successful write removes it. The next
-locked write automatically completes a pending validated commit before it
+ordinary canonical write automatically completes a pending validated commit before it
 loads the project and reports `recovered_commit`. Planning reads and artifact
 exports refuse with `interrupted_commit_pending` and exit 5. Validation and
 audit remain available for diagnosis. Successful recovery adds a system
@@ -279,6 +279,12 @@ go run ./cmd/replan project recover --project <path> --apply --format json
 
 A blob hash mismatch is `commit_journal_corrupt` (exit 2) and changes nothing;
 inspect `.replan/commit-pending/` before deciding how to repair it.
+
+OpenProject import and guarded drift writes require a settled journal even
+on apply. The helpers read `project sync-inputs --format json` under a shared
+lock. Date push adds `--include-plan`. Soft acceptance supplies the returned
+`task_digest` as `--expect-tasks` to `evidence add` and `task set-dates` for
+a comparison under the write lock. See the [operator guidance](../agent-kit/README.md#date-and-status-direction).
 
 The bindings layer is read-only. Canonical-writing commands, `import
 openproject` and `import github` without `--dry-run`, and `tracking suggest

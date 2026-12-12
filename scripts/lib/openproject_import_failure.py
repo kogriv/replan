@@ -13,7 +13,7 @@ Usage:
 
 It prints the shared helper envelope (helper_envelope.py): the import's own
 errors and warnings, or `openproject_import_failed` when it left none, and
-exits 2 when the import failed validation, 8 on a usage error, otherwise 6,
+exits 2 when the import failed validation, 8 on a usage error, 11 on a local conflict, otherwise 6,
 an external source error. OpenProject's own failures (helper_envelope.EXTERNAL_CODES) always exit 6,
 also from a CLI older than its exit 6 for them. A STATUS_KEY of `mode` is reported as `status`,
 because the import step itself only reads.
@@ -75,6 +75,8 @@ def exit_code(import_exit, errors=()):
     usage exit, or 6."""
     if any(e.get("code") in helper_envelope.EXTERNAL_CODES for e in errors):
         return helper_envelope.EXIT["external"]
+    if import_exit == helper_envelope.EXIT["conflict"]:
+        return helper_envelope.EXIT["attention"]
     if import_exit in (helper_envelope.EXIT["validation"], helper_envelope.EXIT["usage"]):
         return import_exit
     return helper_envelope.EXIT["external"]
@@ -99,6 +101,8 @@ def main(argv):
         args.command, args.status_key, args.status_value, args.import_json,
         settings.project_path, settings.keep_temp, args.tmp_dir, **kwargs,
     )
+    if args.import_exit == helper_envelope.EXIT["conflict"]:
+        out["operator_next_steps"] = ["Resolve the local project conflict and run a fresh preview before applying."]
     print(json.dumps(out, separators=(",", ":")))
     return exit_code(args.import_exit, out["errors"])
 
