@@ -103,5 +103,12 @@ replan_workload.py
 review_resource_pool.py
 "
 
-replan_python "$(replan_py_path "$ROOT_DIR/scripts/lib/build_agent_kit.py")" \
-  "$(replan_py_path "$OUT_DIR")" "$TARGET" "$SCRIPTS" "$LIBS"
+# Python 3.9 and 3.10 search the working directory first for -m. Anchor
+# relative output at the caller before switching to the trusted module directory.
+case "$OUT_DIR" in
+  /*|[A-Za-z]:[\\/]*|\\\\*) ;;
+  *) OUT_DIR="$PWD/$OUT_DIR" ;;
+esac
+cd "$ROOT_DIR/scripts/lib"
+PYTHONPATH="$ROOT_DIR/scripts/lib${PYTHONPATH:+:$PYTHONPATH}" \
+  replan_python -m build_agent_kit "$(replan_py_path "$OUT_DIR")" "$TARGET" "$SCRIPTS" "$LIBS"
