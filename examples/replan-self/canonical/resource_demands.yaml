@@ -21032,7 +21032,7 @@ resource_demands:
     planned_amount: 1.5
     remaining_amount: 0
     criticality: required
-    status: active
+    status: consumed
   - id: resource_demand.make-overlay-workload-unit-safe-and-complete.codex
     task_ref:
       kind: task
