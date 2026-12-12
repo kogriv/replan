@@ -581,3 +581,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.verify-v061-tagged-release-build
+  - id: evidence.self.verify-v061-tagged-release-build-accepted
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T13:21:07+07:00"
+    confidence: observed
+    summary: Maintainer accepted the tagged v0.6.1 Release build, archive comparison and CLI provenance for 5b49c01528199bc9892c7826b628c468c226e9a1. Close the task without changing dates. The previous hold on GitHub Release publication remains in effect.
+    targets:
+      - kind: task
+        id: task.self.verify-v061-tagged-release-build
