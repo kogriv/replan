@@ -10103,7 +10103,7 @@
           "raw": "Audit findings F02. Persist and validate the acceptance operation identity, then resume each actual step by its business identity instead of a new timestamp. Refuse mismatched task, amount or evidence. Verify interrupted runs before and after each relevant write without double-counting CI or review effort."
         },
         "status": {
-          "name": "Developed"
+          "name": "Closed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10117,7 +10117,7 @@
             "href": "/api/v3/work_packages/2449"
           },
           "status": {
-            "title": "Developed"
+            "title": "Closed"
           },
           "assignee": {
             "href": "/api/v3/users/101",
@@ -10132,7 +10132,7 @@
           "raw": "Audit findings F03 and F04. Bind updates to the reviewed OpenProject project, expected old fields, and exact checked work-package version. Refuse stale or moved records and verify the stored response. Cover point updates and date/status batches with offline fixtures, including mid-batch drift; keep existing guarded write-back scope."
         },
         "status": {
-          "name": "New"
+          "name": "In progress"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10146,7 +10146,7 @@
             "href": "/api/v3/work_packages/2450"
           },
           "status": {
-            "title": "New"
+            "title": "In progress"
           },
           "assignee": {
             "href": "/api/v3/users/101",

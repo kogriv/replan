@@ -1,0 +1,25 @@
+baseline:
+  id: baseline.2026-12-12.writeback-expectations
+  name: Check the project, version and fields before OpenProject writes
+  scope: tasks
+  created_at: "2026-12-12T15:33:53+07:00"
+  approved_at: "2026-12-12T15:33:53+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.protect-openproject-writeback-expectations
+      priority: 800
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.protect-openproject-writeback-expectations.codex
+      task: task.self.protect-openproject-writeback-expectations
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 1.5
+  assumptions:
+    - Estimate 1.5 agent hours for guarded point writes, batch updates, acceptance preflight and offline regression tests.
+  seal:
+    algorithm: sha256
+    digest: 00b8fba712a129dd4301de3309dc6b6564c9e1879aa444bddd028dd9069814db
