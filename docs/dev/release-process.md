@@ -6,8 +6,9 @@ Status: runbook. Tagging, publishing and repository administration are done
 by the operator, or by an agent on the operator's explicit instruction. The
 operator builds the release archives locally from the tagged commit and
 uploads them. Pushing the tag also starts the Release build workflow, which
-builds the same archives, compares them with a published release and attests
-provenance. See "The CI build and its provenance" below.
+builds and verifies the CLI and Agent Kits for current releases. The
+published checksum comparison and provenance cover the CLI only. See
+"The CI build and its provenance" below.
 
 Related task: `task.self.add-version-command-and-release-build`.
 
@@ -73,6 +74,7 @@ an untagged preview, set `version=v0.0.0-preview`. For a release, use its tag.
 candidate_dir="$(mktemp -d)"
 export REPLAN_RELEASE_DIR="$candidate_dir/cli"
 export REPLAN_AGENT_KIT_DIR="$candidate_dir/kits"
+export REPLAN_AGENT_KIT_PURPOSE='work agreed with the owner'
 REPLAN_RELEASE_VERSION="$version" scripts/build-release.sh
 for target in linux/amd64 linux/arm64 windows/amd64; do
   REPLAN_AGENT_KIT_VERSION="$version" REPLAN_AGENT_KIT_TARGET="$target" \
@@ -97,6 +99,36 @@ invalid output and findings fail verification. Archive binaries are never
 executed by the verifier. It needs the pinned local Go toolchain and access
 to the Go vulnerability database. Use these exact verified archive files for
 publication.
+
+### Compare Agent Kits
+
+For revisions with the reproducible kit builder, use two independent
+checkouts of the same commit, the same pinned Go, Python and zlib versions,
+the same release version and the public purpose above. Use trusted, clean
+build scripts. The builder reads packaged inputs from Git, not local edits.
+Do not pass a private project name as the public purpose: the notice is
+part of the archive. A different purpose intentionally changes the digest.
+
+Run the build block above in each checkout with separate output directories.
+Set `first` and `second` to the two absolute kit output directories:
+
+```bash
+set -euo pipefail
+for suffix in linux-amd64.tar.gz linux-arm64.tar.gz windows-amd64.zip; do
+  name="replan-agent-kit-$version-$suffix"
+  for dir in "$first" "$second"; do
+    (cd "$dir" && sha256sum --check "$name.sha256")
+  done
+  cmp "$first/$name" "$second/$name"
+  cmp "$first/$name.sha256" "$second/$name.sha256"
+done
+```
+
+Use Bash for the comparison. Expect exactly three archives and their three
+sidecars. Stop on any difference. Compare the embedded binaries with the
+matching CLI targets separately when changing the toolchain or packaging.
+Do not regenerate an old published kit with a newer packager to make its
+digest match. Keep the original bytes and record the packaging difference.
 
 ### Optional version and commit inspection
 
@@ -198,13 +230,22 @@ gh run download --repo kogriv/replan --name release-archives --dir /tmp/ci-relea
 diff /tmp/ci-release/SHA256SUMS "$REPLAN_RELEASE_DIR/SHA256SUMS"
 ```
 
-The workflow attests each archive and `SHA256SUMS` on a tag push.
+The workflow attests the six CLI archives and `SHA256SUMS` on a tag push.
 When the checksums match, the attestation made in CI covers the
-archives uploaded from the local build. Anyone can then check a download:
+CLI archives uploaded from the local build. Anyone can then check a download:
 
 ```sh
 gh attestation verify "replan_${version}_linux_amd64.tar.gz" --repo kogriv/replan
 ```
+
+The kit directory is separate. The published-manifest comparison, retained
+`release-archives` artifact and attestation subjects do **not** include kits.
+Verifying candidate binaries or comparing local rebuilds does not attest
+the published kit. Equivalent coverage would require a separate manifest
+for the exact three kit names and hashes, comparison against the published
+kit manifest, retention of the verified kit files, and attestation of those
+files and their manifest. Gate this on the first release that adopts the
+new contract; older releases must keep their historical comparison rules.
 
 Dispatch the current workflow and select the historical tag in its `tag`
 input. The run uses that tag for the checkout and published comparison.

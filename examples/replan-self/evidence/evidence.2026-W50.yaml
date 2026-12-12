@@ -958,3 +958,33 @@ evidence:
     targets:
       - kind: task
         id: task.self.make-agent-kit-builds-repeatable
+  - id: evidence.self.astra-audit-kit-repro-implementation
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T17:38:21+07:00"
+    summary: The dedicated executor implemented deterministic Agent Kit builds with committed inputs, shared packaging and regression tests. Measured execution time 303692 ms.
+    targets:
+      - kind: task
+        id: task.self.make-agent-kit-builds-repeatable
+  - id: evidence.self.astra-audit-kit-repro-entrypoint
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T17:55:15+07:00"
+    summary: The dedicated executor fixed the module inventory failure using the standard Python module entrypoint and checked relative output and module resolution. Measured execution time 43358 ms.
+    targets:
+      - kind: task
+        id: task.self.make-agent-kit-builds-repeatable
+  - id: evidence.self.astra-audit-kit-repro-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T18:03:26+07:00"
+    summary: Verified F10 at 8db3bfe. Three independent builds per target produced identical archives and sidecars for Linux amd64, Linux arm64 and Windows amd64. Sample contents and matching CLI binaries verified. All six CLI archives unchanged between packagers for the same commit. Full Go tests, vet and MVP smoke passed. Windows static checks only. CI provenance scope documented, no release or workflow changes.
+    targets:
+      - kind: task
+        id: task.self.make-agent-kit-builds-repeatable

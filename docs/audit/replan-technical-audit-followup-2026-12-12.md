@@ -176,3 +176,30 @@ validation diagnostics in JSON without echoing unencodable numbers.
 Malformed flag syntax is separate: `--amount abc` still exits with usage
 code 8 before domain validation. Preview does not reserve the project or
 guarantee that a later apply will see the same inputs.
+
+## Agent Kit Reproducibility
+
+F10 concerned the difference between reproducing a binary and reproducing
+the whole kit. Two clean checkouts of the same revision produced different
+Linux tarballs with identical file contents. The Windows ZIP matched.
+In a disposable checkout, editing the guide and Go source changed the guide
+and executable in all three kits. A local note, a stray YAML file and a
+write lock in the sample also entered all three archives.
+
+With `8db3bfe`, the builder reads one committed tree and ships an explicit
+list of sample files. The archive order, permissions, timestamps and owner
+metadata no longer come from the working directory. We built each target
+from three checkouts: UTC with umask 022 and 2017 file times, Honolulu with
+umask 077 and 2022 file times, and the edited checkout described above.
+All three copies of each kit matched byte for byte, including their SHA-256
+sidecars. Each contained the expected 28 sample files and the same binary as
+the corresponding CLI archive. On the same commit, the old and new CLI
+packagers produced identical archives for all six targets and identical
+`SHA256SUMS`.
+
+The [release comparison](../dev/release-process.md#compare-agent-kits) assumes
+trusted build scripts, matching tools, version and notice purpose. It is
+not proof that CI built a published kit. The workflow verifies current kit
+candidates but compares and attests the CLI only. Extending that guarantee
+requires exact kit checksums and attestation subjects for future releases.
+No historical tags or assets changed.

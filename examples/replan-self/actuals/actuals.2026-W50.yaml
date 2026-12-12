@@ -879,3 +879,47 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.astra-audit-demand-preview-integration
+  - id: actual.self-make-agent-kit-builds-repeatable.ai-codex-local.20261212T1738210700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.make-agent-kit-builds-repeatable
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.make-agent-kit-builds-repeatable.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.084358889
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-12T17:38:21+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.astra-audit-kit-repro-implementation
+  - id: actual.self-make-agent-kit-builds-repeatable.ai-codex-local.20261212T1755150700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.make-agent-kit-builds-repeatable
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.make-agent-kit-builds-repeatable.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.012043889
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-12T17:55:15+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.astra-audit-kit-repro-entrypoint

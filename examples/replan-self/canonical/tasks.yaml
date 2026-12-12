@@ -10138,7 +10138,7 @@ tasks:
     title: Build reproducible Agent Kits from committed inputs
     description: Audit findings F10. Build from an exact committed tree, exclude stray checkout files, and normalize archive metadata. Compare archive contents and digests for both Linux targets and the Windows kit across varied checkout mtimes and umasks. Assess equivalent CI comparison and provenance without retagging or replacing existing releases.
     type: implementation
-    tracking_status: in_progress
+    tracking_status: review_ready
     priority: 500
     assignee_hint:
       kind: resource
