@@ -1,0 +1,28 @@
+baseline:
+  id: baseline.2026-12-12.verify-v061-release-commit-and-windows-kit
+  name: Release commit and native Windows v0.6.1 check
+  scope: tasks
+  created_at: "2026-12-12T11:58:13+07:00"
+  approved_at: "2026-12-12T11:58:13+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.verify-v061-release-commit-and-windows-kit
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.verify-v061-release-commit-and-windows-kit.codex
+      task: task.self.verify-v061-release-commit-and-windows-kit
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 0.35
+    - kind: resource_demand
+      id: resource_demand.verify-v061-release-commit-and-windows-kit.local-dev
+      task: task.self.verify-v061-release-commit-and-windows-kit
+      resource: resource.environment.local-dev
+      unit: concurrent_slots
+      planned_amount: 1
+  seal:
+    algorithm: sha256
+    digest: 6428c0ef28fd97527a4ec36051d846d81d7c254f329601985405acefd451d924

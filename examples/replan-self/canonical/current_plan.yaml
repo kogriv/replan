@@ -693,3 +693,5 @@ current_plan:
       id: task.self.verify-end-to-end-openproject-onboarding
     - kind: task
       id: task.self.verify-v061-local-release-candidate
+    - kind: task
+      id: task.self.verify-v061-release-commit-and-windows-kit

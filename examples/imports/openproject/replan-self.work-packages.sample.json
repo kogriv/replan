@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 342,
-  "count": 342,
+  "total": 343,
+  "count": 343,
   "_embedded": {
     "elements": [
       {
@@ -9915,6 +9915,35 @@
           },
           "status": {
             "title": "Closed"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2443,
+        "subject": "Verify the v0.6.1 release commit and native Windows Agent Kit",
+        "description": {
+          "raw": "Create an empty untagged v0.6.1 release commit without CI-skip instructions. Rebuild and verify all six CLI and three agent-kit archives through the delegated local build workflow, and run the exact Windows kit on the approved Windows test stand. Keep all results local. No tag, branch push, publication, consumer switch or product code changes."
+        },
+        "status": {
+          "name": "Developed"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2443"
+          },
+          "status": {
+            "title": "Developed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

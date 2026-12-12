@@ -9936,3 +9936,21 @@ tasks:
         object_type: work_package
         object_id: "2442"
         url: https://op.example.internal/work_packages/2442
+  - id: task.self.verify-v061-release-commit-and-windows-kit
+    title: Verify the v0.6.1 release commit and native Windows Agent Kit
+    description: Create an empty untagged v0.6.1 release commit without CI-skip instructions. Rebuild and verify all six CLI and three agent-kit archives through the delegated local build workflow, and run the exact Windows kit on the approved Windows test stand. Keep all results local. No tag, branch push, publication, consumer switch or product code changes.
+    type: implementation
+    tracking_status: review_ready
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.verify-v061-release-commit-and-windows-kit.codex
+      - kind: resource_demand
+        id: resource_demand.verify-v061-release-commit-and-windows-kit.local-dev
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2443"
+        url: https://op.example.internal/work_packages/2443

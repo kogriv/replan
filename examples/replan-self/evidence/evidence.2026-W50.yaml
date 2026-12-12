@@ -444,3 +444,23 @@ evidence:
     targets:
       - kind: task
         id: task.self.verify-v061-local-release-candidate
+  - id: evidence.self.v061-release-commit-windows-approval
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T11:58:10+07:00"
+    summary: Maintainer approved an empty v0.6.1 release commit with no CI-skip marker, a local pde rebuild and a native Windows run of the exact resulting kit. No tag, branch push or publication is authorized.
+    targets:
+      - kind: project
+        id: project.replan-self
+  - id: evidence.self.v061-release-commit-windows-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T12:08:22+07:00"
+    summary: Verified exact v0.6.1 release commit 353d515366d9acfa0ce37664150251183944df0c with an unchanged source tree, 9 checked archives, 58 Linux Agent Kit checks and 10 native Windows checks using a sanitized fixture. Agent runtime measured at 239952 ms. No tag, push, publication or product code changes.
+    targets:
+      - kind: task
+        id: task.self.verify-v061-release-commit-and-windows-kit
