@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 347,
-  "count": 347,
+  "total": 355,
+  "count": 355,
   "_embedded": {
     "elements": [
       {
@@ -10060,6 +10060,238 @@
           },
           "status": {
             "title": "Developed"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2448,
+        "subject": "Use parsed CLI flags for project locking and consistent planning reads",
+        "description": {
+          "raw": "Audit findings F01 and F06. Use the command's parsed flags as the only source of lock and recovery intent. Preserve diagnostic reads and preview semantics. Hold a shared lock for scenario diff and estimate backtest; scenario diff must compare projections of one workspace. Verify flag ordering, pending and first-lock cases, exact error contracts and existing recovery behavior."
+        },
+        "status": {
+          "name": "In progress"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2448"
+          },
+          "status": {
+            "title": "In progress"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2449,
+        "subject": "Make task acceptance resume without duplicate resource actuals",
+        "description": {
+          "raw": "Audit findings F02. Persist and validate the acceptance operation identity, then resume each actual step by its business identity instead of a new timestamp. Refuse mismatched task, amount or evidence. Verify interrupted runs before and after each relevant write without double-counting CI or review effort."
+        },
+        "status": {
+          "name": "New"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2449"
+          },
+          "status": {
+            "title": "New"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2450,
+        "subject": "Reject changed or moved work packages before OpenProject write-back",
+        "description": {
+          "raw": "Audit findings F03 and F04. Bind updates to the reviewed OpenProject project, expected old fields, and exact checked work-package version. Refuse stale or moved records and verify the stored response. Cover point updates and date/status batches with offline fixtures, including mid-batch drift; keep existing guarded write-back scope."
+        },
+        "status": {
+          "name": "New"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2450"
+          },
+          "status": {
+            "title": "New"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2451,
+        "subject": "Guard OpenProject sync against incomplete or stale RePlan state",
+        "description": {
+          "raw": "Audit findings F07. Make a consistent local planning snapshot and fail closed on pending journals or unavailable state before sync effects. Verify expected local values before applying imported changes. Do not hold a project lock during a network exchange or imply cross-system atomicity. Exercise offline helpers and interrupted-commit fixtures."
+        },
+        "status": {
+          "name": "New"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2451"
+          },
+          "status": {
+            "title": "New"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2452,
+        "subject": "Preserve workload units and dated demand in Gantt and OpenProject overlay",
+        "description": {
+          "raw": "Audit findings F05 and F08. Keep resource, unit and week distinct across the profile and overload highlights. Preserve demand-only windows, handle explicit zero capacity distinctly from unknown capacity, and retain demand when its workdays are unavailable. Compare workload, Gantt JSON, overlay and Ruby presenter on independent golden cases."
+        },
+        "status": {
+          "name": "New"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2452"
+          },
+          "status": {
+            "title": "New"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2453,
+        "subject": "Make demand previews enforce apply invariants and always return valid JSON",
+        "description": {
+          "raw": "Audit findings F09. Use the same resulting-demand invariants in preview and apply, including batch and related staged updates. Return structured diagnostics without embedding non-finite numeric values. Verify dry-run and apply agree on refusals and neither writes invalid state."
+        },
+        "status": {
+          "name": "New"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2453"
+          },
+          "status": {
+            "title": "New"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2454,
+        "subject": "Build reproducible Agent Kits from committed inputs",
+        "description": {
+          "raw": "Audit findings F10. Build from an exact committed tree, exclude stray checkout files, and normalize archive metadata. Compare archive contents and digests for both Linux targets and the Windows kit across varied checkout mtimes and umasks. Assess equivalent CI comparison and provenance without retagging or replacing existing releases."
+        },
+        "status": {
+          "name": "New"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2454"
+          },
+          "status": {
+            "title": "New"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2455,
+        "subject": "Reject unsupported scenario diff comparison bases",
+        "description": {
+          "raw": "Audit findings F11. Accept only the implemented current-plan comparison base. Return a structured diagnostic for unsupported values, including an existing but unsupported baseline, rather than labeling a current-plan comparison incorrectly."
+        },
+        "status": {
+          "name": "New"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2455"
+          },
+          "status": {
+            "title": "New"
           },
           "assignee": {
             "href": "/api/v3/users/101",

@@ -1,0 +1,25 @@
+baseline:
+  id: baseline.2026-12-12.project-lock-audit-followup
+  name: Parsed CLI locking and consistent planning reads
+  scope: tasks
+  created_at: "2026-12-12T14:35:13+07:00"
+  approved_at: "2026-12-12T14:35:13+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.make-project-lock-follow-parsed-command
+      priority: 800
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.make-project-lock-follow-parsed-command.codex
+      task: task.self.make-project-lock-follow-parsed-command
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 1.5
+  assumptions:
+    - One bounded refactor and focused regression tests; estimate 1.5 agent hours before delegation.
+  seal:
+    algorithm: sha256
+    digest: 7bd244b10c527ab0e429e7d84239a7c10d8d73edc81bc828cac724b3aef0c6f4

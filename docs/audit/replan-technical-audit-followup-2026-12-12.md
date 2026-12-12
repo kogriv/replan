@@ -1,0 +1,48 @@
+# RePlan Technical Audit Follow-Up
+
+Date: 2026-12-12. Baselines: released `v0.6.1` at `5b49c01` and committed
+dogfood state at `ac82bbb`. The two trees have the same product code. This is
+the remediation plan, not a second audit and not the task source of truth.
+OpenProject and the RePlan dogfood plan own execution status.
+
+## Operating Decision
+
+The audit supports controlled operation with one writer at a time, reviewed
+OpenProject writes and a CLI workload check before committing work by capacity.
+It did not observe a live incident. P1 describes a blocker for the affected
+operating mode, not a reason to suspend every use of v0.6.1. Do not rely on
+automatic retries of partially executed acceptance or on the Gantt alone.
+Prefer isolated fixtures for fixes and tests. No production deployment or
+release is implied by this plan.
+
+## Work Order
+
+| Findings | RePlan task | Exit criterion |
+| --- | --- | --- |
+| F01, F06 | `task.self.make-project-lock-follow-parsed-command` | One parse drives lock and recovery policy. Planning reads refuse interrupted state and scenario diff uses one consistent snapshot. Preserve diagnostic reads. |
+| F02 | `task.self.make-acceptance-resume-idempotent` | Interrupted acceptance can be resumed once without duplicate actuals, and changed inputs fail rather than being silently reused. |
+| F03, F04 | `task.self.protect-openproject-writeback-expectations` | Reviewed version, project and old state still match at write time; drift, moved cards and bad readback are refused. |
+| F07 | `task.self.guard-sync-against-incomplete-replan-commit` | Sync cannot act on an incomplete or stale local view. A reading lock is not held across a remote call. |
+| F05, F08 | `task.self.make-overlay-workload-unit-safe-and-complete` | Gantt, overlay and workload agree on typed quantities, dated demand, known zero capacity and overload. |
+| F09 | `task.self.align-demand-preview-with-validation` | Preview rejects the same invalid state as apply, produces valid JSON diagnostics and writes nothing. |
+| F10 | `task.self.make-agent-kit-builds-repeatable` | Kits use committed inputs and repeatable packaging; compare both Linux targets and the Windows kit. Evaluate expanded provenance after stable hashes. |
+| F11 | `task.self.reject-unsupported-scenario-diff-base` | Unsupported comparisons fail explicitly; the implicit and explicit current base agree. |
+
+Start with F01/F06. The other packages are unscheduled, with preliminary
+effort placeholders only because the task tool requires a demand. Re-estimate
+and review each package before starting it; do not infer task dates or promise
+a release from the table. The eventual order between lower-priority items can
+change based on operating impact. The audit's unverified crash-durability,
+decision drift and overlay delivery concerns are not implementation approvals.
+
+## First Change Boundary
+
+The command's own parsed settings, not a separate raw argument inventory,
+must decide read lock, write lock and recovery. Preserve the public flag
+aliases, explicit apply/dry-run rules, format and error conventions and
+diagnostic access to damaged projects. Refusing incorrect or ambiguous flag
+choices must happen before any recovery. A preview must not replay a pending
+commit. Read locks cover the entire calculation for backtest and scenario
+diff, with existing first-lock behavior. Scenario diff uses one shared input
+snapshot; no broad app or storage rewrite is in scope. Cover lock contention,
+pending journals, flag order and real read output in tests.

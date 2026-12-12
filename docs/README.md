@@ -304,6 +304,8 @@ Project-level entry points:
 - [`audit/replan-audit-review-2026-11-23.md`](audit/replan-audit-review-2026-11-23.md)
   — review of both 2026-11-23 audits against the code with empirical checks:
   a verdict per finding, defects neither audit lists, and proposed tasks.
+- [`audit/replan-technical-audit-followup-2026-12-12.md`](audit/replan-technical-audit-followup-2026-12-12.md)
+  — remediation order and completion criteria for the independent v0.6.1 audit.
 - [`dev/next-product-slice-decision-2026-09-24.md`](dev/next-product-slice-decision-2026-09-24.md)
   — next product slice chosen from RePlan reports: fix what the state report
   says the operator should do next.

@@ -20977,3 +20977,115 @@ resource_demands:
     remaining_amount: 0
     criticality: required
     status: active
+  - id: resource_demand.make-project-lock-follow-parsed-command.codex
+    task_ref:
+      kind: task
+      id: task.self.make-project-lock-follow-parsed-command
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 1.5
+    remaining_amount: 1.5
+    criticality: required
+    status: active
+  - id: resource_demand.make-acceptance-resume-idempotent.codex
+    task_ref:
+      kind: task
+      id: task.self.make-acceptance-resume-idempotent
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 1
+    remaining_amount: 1
+    criticality: required
+    status: active
+  - id: resource_demand.protect-openproject-writeback-expectations.codex
+    task_ref:
+      kind: task
+      id: task.self.protect-openproject-writeback-expectations
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 1.5
+    remaining_amount: 1.5
+    criticality: required
+    status: active
+  - id: resource_demand.guard-sync-against-incomplete-replan-commit.codex
+    task_ref:
+      kind: task
+      id: task.self.guard-sync-against-incomplete-replan-commit
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 1.5
+    remaining_amount: 1.5
+    criticality: required
+    status: active
+  - id: resource_demand.make-overlay-workload-unit-safe-and-complete.codex
+    task_ref:
+      kind: task
+      id: task.self.make-overlay-workload-unit-safe-and-complete
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 1.5
+    remaining_amount: 1.5
+    criticality: required
+    status: active
+  - id: resource_demand.align-demand-preview-with-validation.codex
+    task_ref:
+      kind: task
+      id: task.self.align-demand-preview-with-validation
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 1
+    remaining_amount: 1
+    criticality: required
+    status: active
+  - id: resource_demand.make-agent-kit-builds-repeatable.codex
+    task_ref:
+      kind: task
+      id: task.self.make-agent-kit-builds-repeatable
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 1
+    remaining_amount: 1
+    criticality: required
+    status: active
+  - id: resource_demand.reject-unsupported-scenario-diff-base.codex
+    task_ref:
+      kind: task
+      id: task.self.reject-unsupported-scenario-diff-base
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 0.25
+    remaining_amount: 0.25
+    criticality: required
+    status: active
