@@ -699,3 +699,5 @@ current_plan:
       id: task.self.rebuild-v061-candidate-after-utc-ci-fix
     - kind: task
       id: task.self.verify-v061-tagged-release-build
+    - kind: task
+      id: task.self.publish-v061-release-and-notify-consumers

@@ -1,0 +1,24 @@
+baseline:
+  id: baseline.2026-12-12.publish-v061-release-and-notify-consumers
+  name: Existing-tag publication and published asset verification
+  scope: tasks
+  created_at: "2026-12-12T13:23:33+07:00"
+  approved_at: "2026-12-12T13:23:33+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.publish-v061-release-and-notify-consumers
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.publish-v061-release-and-notify-consumers.local-dev
+      task: task.self.publish-v061-release-and-notify-consumers
+      resource: resource.environment.local-dev
+      unit: concurrent_slots
+      planned_amount: 1
+  assumptions:
+    - Use existing attested CLI archives and verified Agent Kits. No new build, tag movement or global upgrade.
+  seal:
+    algorithm: sha256
+    digest: 5fd9cde5e5c0678e75bd574706be4ec176d72f2bd61cffee254280eb84110d8a

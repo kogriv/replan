@@ -20949,3 +20949,17 @@ resource_demands:
     remaining_amount: 0
     criticality: required
     status: consumed
+  - id: resource_demand.publish-v061-release-and-notify-consumers.local-dev
+    task_ref:
+      kind: task
+      id: task.self.publish-v061-release-and-notify-consumers
+    resource_ref:
+      kind: resource
+      id: resource.environment.local-dev
+    resource_class: environment
+    role: local-dev
+    unit: concurrent_slots
+    planned_amount: 1
+    remaining_amount: 1
+    criticality: required
+    status: active

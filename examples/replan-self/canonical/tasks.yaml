@@ -9988,3 +9988,19 @@ tasks:
         object_type: work_package
         object_id: "2445"
         url: https://op.example.internal/work_packages/2445
+  - id: task.self.publish-v061-release-and-notify-consumers
+    title: Publish and verify RePlan v0.6.1
+    description: Publish the accepted v0.6.1 release on the existing verified tag. Upload the six CLI and three Agent Kit archives and both checksum manifests, verify published downloads, and notify authorized consumer sessions. Do not move the tag or change consumer project configurations.
+    type: implementation
+    tracking_status: in_progress
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.publish-v061-release-and-notify-consumers.local-dev
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2446"
+        url: https://op.example.internal/work_packages/2446

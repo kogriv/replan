@@ -594,3 +594,15 @@ evidence:
     targets:
       - kind: task
         id: task.self.verify-v061-tagged-release-build
+  - id: evidence.self.publish-v061-release-approval
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T13:23:09+07:00"
+    confidence: observed
+    summary: Maintainer approved publishing v0.6.1 on its existing verified tag, rechecking all uploaded files, notifying authorized consumers, and arranging a scoped real-task pilot with the project agent. No tag or shared installation change.
+    targets:
+      - kind: project
+        id: project.replan-self
