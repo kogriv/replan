@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 355,
-  "count": 355,
+  "total": 356,
+  "count": 356,
   "_embedded": {
     "elements": [
       {
@@ -10292,6 +10292,35 @@
           },
           "status": {
             "title": "Closed"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2456,
+        "subject": "Review audit closure and plan the v0.6.2 maintenance release",
+        "description": {
+          "raw": "Reconcile all eleven technical findings with accepted fixes, tests and remaining limitations. Prepare a staged release plan covering CLI, Agent Kits, compatibility, plugin and overlay rollout, verification, rollback and consumer handoff. Planning only: no release builds, pushes, tags, publication or deployment."
+        },
+        "status": {
+          "name": "In progress"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2456"
+          },
+          "status": {
+            "title": "In progress"
           },
           "assignee": {
             "href": "/api/v3/users/101",

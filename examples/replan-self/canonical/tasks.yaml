@@ -10172,3 +10172,19 @@ tasks:
         object_type: work_package
         object_id: "2455"
         url: https://op.example.internal/work_packages/2455
+  - id: task.self.plan-v062-after-technical-audit
+    title: Review audit closure and plan the v0.6.2 maintenance release
+    description: 'Reconcile all eleven technical findings with accepted fixes, tests and remaining limitations. Prepare a staged release plan covering CLI, Agent Kits, compatibility, plugin and overlay rollout, verification, rollback and consumer handoff. Planning only: no release builds, pushes, tags, publication or deployment.'
+    type: planning
+    tracking_status: in_progress
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.plan-v062-after-technical-audit.codex
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2456"
+        url: https://op.example.internal/work_packages/2456

@@ -21089,3 +21089,17 @@ resource_demands:
     remaining_amount: 0
     criticality: required
     status: consumed
+  - id: resource_demand.plan-v062-after-technical-audit.codex
+    task_ref:
+      kind: task
+      id: task.self.plan-v062-after-technical-audit
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    resource_class: ai_agent
+    role: codex
+    unit: agent_hours
+    planned_amount: 0.25
+    remaining_amount: 0.25
+    criticality: required
+    status: active

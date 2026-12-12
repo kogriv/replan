@@ -719,3 +719,5 @@ current_plan:
       id: task.self.make-agent-kit-builds-repeatable
     - kind: task
       id: task.self.reject-unsupported-scenario-diff-base
+    - kind: task
+      id: task.self.plan-v062-after-technical-audit

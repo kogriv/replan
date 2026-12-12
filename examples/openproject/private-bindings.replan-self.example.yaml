@@ -2141,3 +2141,9 @@ openproject_private_bindings:
         object_type: work_package
         object_id: "2455"
         url: https://op.example.internal/work_packages/2455
+    - replan_task_id: task.self.plan-v062-after-technical-audit
+      source_ref:
+        source: openproject
+        object_type: work_package
+        object_id: "2456"
+        url: https://op.example.internal/work_packages/2456

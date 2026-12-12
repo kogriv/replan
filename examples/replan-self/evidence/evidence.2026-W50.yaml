@@ -1056,3 +1056,15 @@ evidence:
     targets:
       - kind: task
         id: task.self.audit-replan-technical-v061
+  - id: evidence.self.audit-release-plan-authorized
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T19:32:35+07:00"
+    confidence: observed
+    summary: Maintainer accepted the technical audit and final fix and requested the audit summary and next release plan. No publication or deployment.
+    targets:
+      - kind: project
+        id: project.replan-self

@@ -1,0 +1,24 @@
+baseline:
+  id: baseline.2026-12-12.audit-release-plan
+  name: Review audit closure and plan the v0.6.2 maintenance release
+  scope: tasks
+  created_at: "2026-12-12T19:33:15+07:00"
+  approved_at: "2026-12-12T19:33:15+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.plan-v062-after-technical-audit
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.plan-v062-after-technical-audit.codex
+      task: task.self.plan-v062-after-technical-audit
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 0.25
+  assumptions:
+    - Estimate 15 agent minutes for the release planning review, excluding execution of release gates.
+  seal:
+    algorithm: sha256
+    digest: 0c7a1b88e903251a6aabd552e735aa78f7dc09ca5d888084e6b11ee94bd595e2
