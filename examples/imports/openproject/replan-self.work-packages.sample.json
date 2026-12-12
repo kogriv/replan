@@ -10132,7 +10132,7 @@
           "raw": "Audit findings F03 and F04. Bind updates to the reviewed OpenProject project, expected old fields, and exact checked work-package version. Refuse stale or moved records and verify the stored response. Cover point updates and date/status batches with offline fixtures, including mid-batch drift; keep existing guarded write-back scope."
         },
         "status": {
-          "name": "In progress"
+          "name": "Developed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10146,7 +10146,7 @@
             "href": "/api/v3/work_packages/2450"
           },
           "status": {
-            "title": "In progress"
+            "title": "Developed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

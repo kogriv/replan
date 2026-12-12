@@ -10062,7 +10062,7 @@ tasks:
     title: Reject changed or moved work packages before OpenProject write-back
     description: Audit findings F03 and F04. Bind updates to the reviewed OpenProject project, expected old fields, and exact checked work-package version. Refuse stale or moved records and verify the stored response. Cover point updates and date/status batches with offline fixtures, including mid-batch drift; keep existing guarded write-back scope.
     type: implementation
-    tracking_status: in_progress
+    tracking_status: review_ready
     priority: 800
     assignee_hint:
       kind: resource

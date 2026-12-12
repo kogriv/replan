@@ -77,3 +77,27 @@ kind, including when the old helper wrote the original pair. A further
 retry did not change the plan. A legacy decision that cannot prove an
 outstanding amount needs [manual review](../agent-kit/README.md#resume-an-interrupted-acceptance).
 This change neither serializes concurrent acceptances nor updates installed kits.
+
+## OpenProject Write Boundary
+
+F03 and F04 cover the target of an update and changes during the operation.
+In offline reproductions, the old helper could use a newer version to
+overwrite a concurrent edit. It could also accept a task locally after the
+bound work package had moved to another project, even with no remote update
+needed. These are simulated failures, not reports of live data loss.
+
+With `a8d1734`, point updates use the version of the checked work package.
+Acceptance verifies the task binding, owner and live expectations before
+local writes. Date and status batches stop on conflicts and identify earlier
+confirmed writes. A response that does not confirm the requested fields is
+not credited as success. Inspect the affected card before retrying. A later
+scheduling change found by the final date read is distinct from a missing
+or contradictory receipt. See the [operator guidance](../agent-kit/README.md#date-and-status-direction).
+
+Independent offline checks passed for nine point cases, eight batch cases
+and five acceptance cases. These included a change on the second of three
+cards, stale responses, missing or conflicting ownership, and an aligned
+task with a stale binding. Separate preview and apply invocations still
+rebuild their plans. They do not share an approval token. Use one writer
+and review a fresh preview after drift. Local and remote writes are not
+atomic. F07 covers the separate problem of reading a consistent local plan.
