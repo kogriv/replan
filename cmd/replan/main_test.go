@@ -1723,8 +1723,39 @@ func TestBindingsLayerUsageAndPrecedence(t *testing.T) {
 		}
 	})
 
+	normalizeExport := func(t *testing.T, raw string) map[string]any {
+		t.Helper()
+		var export map[string]any
+		if err := json.Unmarshal([]byte(raw), &export); err != nil {
+			t.Fatalf("parse JSON export: %v", err)
+		}
+		metadata, ok := export["metadata"].(map[string]any)
+		if !ok {
+			t.Fatal("expected export metadata object")
+		}
+		delete(metadata, "id")
+		delete(metadata, "exported_at")
+		return export
+	}
+
+	t.Run("only export clock fields are ignored across UTC seconds", func(t *testing.T) {
+		want := map[string]any{
+			"metadata":  map[string]any{"format": "json"},
+			"workspace": map[string]any{"id": "91"},
+		}
+		for _, raw := range []string{
+			`{"metadata":{"id":"export.replan.20260710T120000Z","exported_at":"2026-07-10T12:00:00Z","format":"json"},"workspace":{"id":"91"}}`,
+			`{"metadata":{"id":"export.replan.20260710T120001Z","exported_at":"2026-07-10T12:00:01Z","format":"json"},"workspace":{"id":"91"}}`,
+		} {
+			if got := normalizeExport(t, raw); !reflect.DeepEqual(got, want) {
+				t.Fatalf("normalized export = %#v, want %#v", got, want)
+			}
+		}
+	})
+
 	t.Run("helper setting alone has no effect", func(t *testing.T) {
 		t.Setenv("REPLAN_OPENPROJECT_BINDINGS_LAYER", "")
+		t.Setenv("REPLAN_OPENPROJECT_BINDINGS_PATH", "")
 		baselineOut, baselineErr := tempOutputFiles(t)
 		if code := run([]string{"export", "json", "--project", project, "--format", "json"}, baselineOut, baselineErr); code != exitSuccess {
 			t.Fatal(code)
@@ -1734,12 +1765,9 @@ func TestBindingsLayerUsageAndPrecedence(t *testing.T) {
 		if code := run([]string{"export", "json", "--project", project, "--format", "json"}, actualOut, actualErr); code != exitSuccess {
 			t.Fatal(code)
 		}
-		// The two exports may fall into different seconds; the export id and
-		// time carry the second.
-		exportClock := regexp.MustCompile(`"(exported_at|id)": "(export\.replan\.)?[0-9T:+-]*"`)
-		got := exportClock.ReplaceAllString(readFileString(t, actualOut.Name()), "")
-		want := exportClock.ReplaceAllString(readFileString(t, baselineOut.Name()), "")
-		if got != want {
+		got := normalizeExport(t, readFileString(t, actualOut.Name()))
+		want := normalizeExport(t, readFileString(t, baselineOut.Name()))
+		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("output changed from REPLAN_OPENPROJECT_BINDINGS_PATH alone")
 		}
 	})
