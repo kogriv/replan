@@ -203,3 +203,23 @@ not proof that CI built a published kit. The workflow verifies current kit
 candidates but compares and attests the CLI only. Extending that guarantee
 requires exact kit checksums and attestation subjects for future releases.
 No historical tags or assets changed.
+
+## Scenario Comparison Boundary
+
+F11 concerned a misleading label. The old command calculated the difference
+from the current plan even when asked for a saved baseline. With the
+small-team example, the JSON for an existing baseline, an unknown name and
+`current` was identical except for the reported comparison base.
+
+With `f5748d23`, [scenario diff](../spec/scenario-model.md#scenario-comparison)
+accepts only the current plan. Leave out `--against` or use
+`--against current`. Explicitly passing an empty or unsupported value
+returns exit 8 and `unsupported_scenario_diff_base` without a diff. The
+service also rejects unsupported names before loading a workspace. Its
+zero-value request still selects the current plan.
+
+On disposable copies, all 54 previously successful invalid requests failed
+as expected across JSON, Markdown and text. All 12 supported cases passed.
+On the self-dogfood snapshot, the output for the current plan matched the
+previous CLI byte for byte in all three formats. A stored baseline in that
+snapshot was also refused. No baseline comparison was implemented.

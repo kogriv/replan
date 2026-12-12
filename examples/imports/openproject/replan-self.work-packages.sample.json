@@ -10277,7 +10277,7 @@
           "raw": "Audit findings F11. Accept only the implemented current-plan comparison base. Return a structured diagnostic for unsupported values, including an existing but unsupported baseline, rather than labeling a current-plan comparison incorrectly."
         },
         "status": {
-          "name": "In progress"
+          "name": "Developed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10291,7 +10291,7 @@
             "href": "/api/v3/work_packages/2455"
           },
           "status": {
-            "title": "In progress"
+            "title": "Developed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

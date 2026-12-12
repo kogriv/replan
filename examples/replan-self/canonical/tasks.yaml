@@ -10157,7 +10157,7 @@ tasks:
     title: Reject unsupported scenario diff comparison bases
     description: Audit findings F11. Accept only the implemented current-plan comparison base. Return a structured diagnostic for unsupported values, including an existing but unsupported baseline, rather than labeling a current-plan comparison incorrectly.
     type: implementation
-    tracking_status: in_progress
+    tracking_status: review_ready
     priority: 250
     assignee_hint:
       kind: resource

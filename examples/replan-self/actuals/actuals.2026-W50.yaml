@@ -923,3 +923,25 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.astra-audit-kit-repro-entrypoint
+  - id: actual.self-reject-unsupported-scenario-diff-base.ai-codex-local.20261212T1913160700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.reject-unsupported-scenario-diff-base
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.reject-unsupported-scenario-diff-base.codex
+    resource_ref:
+      kind: resource
+      id: resource.ai.codex.local
+    amount: 0.051988333
+    unit: agent_hours
+    measurement: measured
+    occurred_at: "2026-12-12T19:13:16+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.astra-audit-scenario-diff-implementation

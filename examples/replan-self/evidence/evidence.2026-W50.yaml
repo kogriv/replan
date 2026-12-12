@@ -1012,3 +1012,23 @@ evidence:
     targets:
       - kind: task
         id: task.self.reject-unsupported-scenario-diff-base
+  - id: evidence.self.astra-audit-scenario-diff-implementation
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T19:13:16+07:00"
+    summary: The dedicated executor added strict CLI and service checks for scenario comparison bases, regression tests and CLI documentation. Measured execution time 187158 ms.
+    targets:
+      - kind: task
+        id: task.self.reject-unsupported-scenario-diff-base
+  - id: evidence.self.astra-audit-scenario-diff-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T19:20:26+07:00"
+    summary: Verified F11 at f5748d23. All 54 formerly misleading comparisons rejected, 12 supported cases passed. Self-dogfood current comparisons matched the prior CLI byte for byte in JSON, Markdown and text. Go tests, vet, targeted race checks and full MVP smoke passed. Historical scenario comparison is not implemented.
+    targets:
+      - kind: task
+        id: task.self.reject-unsupported-scenario-diff-base

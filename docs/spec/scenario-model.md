@@ -361,7 +361,14 @@ It should not:
 
 ## Scenario comparison
 
-Scenario report should support:
+The [CLI](cli.md) currently implements only `scenario vs current`.
+Omitting `--against` and passing `--against current` select the same
+plan. Other explicit values, including an existing baseline ID, fail with
+`unsupported_scenario_diff_base` instead of labeling a current-plan diff
+as a historical comparison. A scenario's stored base reference does not
+enable another comparison mode.
+
+The design targets these comparisons:
 
 ```text
 scenario vs current
@@ -513,7 +520,8 @@ It is a scenario assumption used for forecast calculation.
 
 Scenarios do not mutate baselines.
 
-A scenario can be compared with a baseline.
+Comparison with a saved baseline is a design goal, not an available
+`scenario diff` operation.
 
 A scenario can be used to create a new current plan.
 
@@ -557,7 +565,7 @@ MVP should implement or model:
 - scenario calculation result;
 - scenario warnings;
 - scenario diff against current plan;
-- scenario diff against baseline when baseline exists;
+- scenario diff against a baseline when available (modeled only);
 - reject scenario;
 - apply scenario explicitly;
 - record scenario approval before applying its changes to current plan;

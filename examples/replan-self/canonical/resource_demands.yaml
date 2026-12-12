@@ -21086,6 +21086,6 @@ resource_demands:
     role: codex
     unit: agent_hours
     planned_amount: 0.25
-    remaining_amount: 0.25
+    remaining_amount: 0
     criticality: required
     status: active
