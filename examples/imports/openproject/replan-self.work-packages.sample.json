@@ -9871,7 +9871,7 @@
           "raw": "Deliver a single tested agent onboarding guide from project identity and role preflight through task binding, resource estimates, reviewed schedules, tracking and acceptance. Prove a project-scoped overlay and task details with a live private consumer plan without modifying its dates, estimates, shared roles or unrelated projects. Keep private operational evidence out of committed documentation."
         },
         "status": {
-          "name": "Developed"
+          "name": "Closed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -9885,7 +9885,7 @@
             "href": "/api/v3/work_packages/2441"
           },
           "status": {
-            "title": "Developed"
+            "title": "Closed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

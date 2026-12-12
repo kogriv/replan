@@ -385,3 +385,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.verify-end-to-end-openproject-onboarding
+  - id: evidence.self.accept-verify-end-to-end-openproject-onboarding
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T10:47:20+07:00"
+    confidence: observed
+    summary: Maintainer accepted the completed onboarding and project-scoped self-service overlay publisher; keep task dates unchanged.
+    targets:
+      - kind: task
+        id: task.self.verify-end-to-end-openproject-onboarding

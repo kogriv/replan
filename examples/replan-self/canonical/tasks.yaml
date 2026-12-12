@@ -9904,7 +9904,7 @@ tasks:
     title: Verify end-to-end OpenProject and RePlan onboarding
     description: Deliver a single tested agent onboarding guide from project identity and role preflight through task binding, resource estimates, reviewed schedules, tracking and acceptance. Prove a project-scoped overlay and task details with a live private consumer plan without modifying its dates, estimates, shared roles or unrelated projects. Keep private operational evidence out of committed documentation.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     assignee_hint:
       kind: resource
       id: resource.human.maintainer
