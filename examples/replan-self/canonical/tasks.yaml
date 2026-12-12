@@ -10138,7 +10138,7 @@ tasks:
     title: Build reproducible Agent Kits from committed inputs
     description: Audit findings F10. Build from an exact committed tree, exclude stray checkout files, and normalize archive metadata. Compare archive contents and digests for both Linux targets and the Windows kit across varied checkout mtimes and umasks. Assess equivalent CI comparison and provenance without retagging or replacing existing releases.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     priority: 500
     assignee_hint:
       kind: resource
@@ -10157,7 +10157,7 @@ tasks:
     title: Reject unsupported scenario diff comparison bases
     description: Audit findings F11. Accept only the implemented current-plan comparison base. Return a structured diagnostic for unsupported values, including an existing but unsupported baseline, rather than labeling a current-plan comparison incorrectly.
     type: implementation
-    tracking_status: not_started
+    tracking_status: in_progress
     priority: 250
     assignee_hint:
       kind: resource
@@ -10165,10 +10165,10 @@ tasks:
     resource_demands:
       - kind: resource_demand
         id: resource_demand.reject-unsupported-scenario-diff-base.codex
+    tags:
+      - astra-audit-v061
     source_refs:
       - source: openproject
         object_type: work_package
         object_id: "2455"
         url: https://op.example.internal/work_packages/2455
-    tags:
-      - astra-audit-v061

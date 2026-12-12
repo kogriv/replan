@@ -1,0 +1,25 @@
+baseline:
+  id: baseline.2026-12-12.scenario-diff
+  name: Reject unsupported scenario diff comparison bases
+  scope: tasks
+  created_at: "2026-12-12T19:09:26+07:00"
+  approved_at: "2026-12-12T19:09:26+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.reject-unsupported-scenario-diff-base
+      priority: 250
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.reject-unsupported-scenario-diff-base.codex
+      task: task.self.reject-unsupported-scenario-diff-base
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 0.25
+  assumptions:
+    - Estimate 15 agent minutes for explicit comparison-base validation, regression tests and CLI documentation.
+  seal:
+    algorithm: sha256
+    digest: c27894bc47dee121ff23d46e78c0b0d047c97adbccfcfd6720a362046bcb70c0

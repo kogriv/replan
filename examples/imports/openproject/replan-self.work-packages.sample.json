@@ -10248,7 +10248,7 @@
           "raw": "Audit findings F10. Build from an exact committed tree, exclude stray checkout files, and normalize archive metadata. Compare archive contents and digests for both Linux targets and the Windows kit across varied checkout mtimes and umasks. Assess equivalent CI comparison and provenance without retagging or replacing existing releases."
         },
         "status": {
-          "name": "Developed"
+          "name": "Closed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10262,7 +10262,7 @@
             "href": "/api/v3/work_packages/2454"
           },
           "status": {
-            "title": "Developed"
+            "title": "Closed"
           },
           "assignee": {
             "href": "/api/v3/users/101",
@@ -10277,7 +10277,7 @@
           "raw": "Audit findings F11. Accept only the implemented current-plan comparison base. Return a structured diagnostic for unsupported values, including an existing but unsupported baseline, rather than labeling a current-plan comparison incorrectly."
         },
         "status": {
-          "name": "New"
+          "name": "In progress"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10291,7 +10291,7 @@
             "href": "/api/v3/work_packages/2455"
           },
           "status": {
-            "title": "New"
+            "title": "In progress"
           },
           "assignee": {
             "href": "/api/v3/users/101",
