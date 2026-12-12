@@ -87,7 +87,9 @@ func (s DemandService) Add(ctx context.Context, req DemandAddRequest) (DemandRes
 		if demand.ID != "" {
 			seen[demand.ID] = true
 		}
-		result.Demands = append(result.Demands, demand)
+		if finiteDemandAmounts(demand) {
+			result.Demands = append(result.Demands, demand)
+		}
 	}
 	if len(result.Errors) > 0 {
 		return result, ErrValidationFailed
@@ -116,8 +118,12 @@ func (s DemandService) Set(ctx context.Context, req DemandSetRequest) (DemandRes
 		after := before
 		applyDemandSetItem(&after, item)
 		validateDemandSetItem(&result.Errors, ws, before, after, item)
-		result.Changes = append(result.Changes, DemandChange{Before: before, After: after})
-		result.Demands = append(result.Demands, after)
+		if !finiteDemandAmounts(before) {
+			result.Errors = append(result.Errors, demandDiag("invalid_demand_amount", "existing demand amounts must be finite", before.ID))
+		} else if finiteDemandAmounts(after) {
+			result.Changes = append(result.Changes, DemandChange{Before: before, After: after})
+			result.Demands = append(result.Demands, after)
+		}
 	}
 	if len(result.Errors) > 0 {
 		return result, ErrValidationFailed
@@ -271,6 +277,11 @@ func validateDemandAddItem(errors *[]Diagnostic, ws domain.Workspace, demand dom
 	validateDemandFields(errors, ws, demand, true)
 }
 
+func finiteDemandAmounts(d domain.ResourceDemand) bool {
+	return finiteAmount(d.PlannedAmount) && finiteAmount(d.Remaining()) && finiteAmount(d.ActualAmount) && finiteAmount(d.ReservedAmount) &&
+		(d.OverrunReview == nil || finiteAmount(d.OverrunReview.AcknowledgedForecast))
+}
+
 func validateDemandFields(errors *[]Diagnostic, ws domain.Workspace, demand domain.ResourceDemand, positiveAmount bool) {
 	if (demand.ResourceRef.ID == "") == (demand.ResourcePoolRef.ID == "") {
 		*errors = append(*errors, demandDiag("invalid_demand_target", "exactly one of resource or pool is required", demand.ID))
@@ -285,32 +296,30 @@ func validateDemandFields(errors *[]Diagnostic, ws domain.Workspace, demand doma
 	} else if !poolHasCapacityUnit(ws, pool, demand.Unit) {
 		*errors = append(*errors, demandDiag("invalid_resource_unit", fmt.Sprintf("resource pool %s has no member capacity in unit %s", pool.ID, demand.Unit), demand.ID))
 	}
-	if !validAmount(demand.PlannedAmount) || positiveAmount && demand.PlannedAmount == 0 {
-		message := "planned amount must be finite, zero or greater"
-		if positiveAmount {
-			message = "planned amount must be a finite number greater than zero"
+	task, _ := findTask(ws.Tasks, demand.TaskRef.ID)
+	var validation ValidateResult
+	v := workspaceValidator{result: &validation}
+	v.demandState(demand)
+	v.planDemand(demand, task)
+	for _, diag := range validation.Errors {
+		// Keep the command's public codes for --amount and --status.
+		switch diag.Code {
+		case "invalid_planned_amount":
+			diag.Code = "invalid_demand_amount"
+		case "invalid_resource_demand_status":
+			diag.Code = "invalid_demand_status"
 		}
-		*errors = append(*errors, demandDiag("invalid_demand_amount", message, demand.ID))
+		*errors = append(*errors, diag)
 	}
-	if demand.RemainingAmount != nil && !validAmount(*demand.RemainingAmount) {
-		*errors = append(*errors, demandDiag("invalid_remaining_amount", "remaining amount must be finite, zero or greater", demand.ID))
+	if positiveAmount && demand.PlannedAmount == 0 {
+		*errors = append(*errors, demandDiag("invalid_demand_amount", "planned amount must be a finite number greater than zero", demand.ID))
 	}
 	if strings.TrimSpace(demand.Role) == "" {
 		*errors = append(*errors, demandDiag("invalid_demand_role", "role must not be empty", demand.ID))
 	}
-	if demand.ResourceClass == "" {
-		*errors = append(*errors, demandDiag("missing_resource_class", "resource class is required", demand.ID))
-	}
 	if demand.Criticality != "" && !validDemandCriticality(demand.Criticality) {
 		*errors = append(*errors, demandDiag("invalid_demand_criticality", fmt.Sprintf("invalid demand criticality %q", demand.Criticality), demand.ID))
 	}
-	if demand.Status != "" && !domain.ValidResourceDemandStatus(demand.Status) {
-		*errors = append(*errors, demandDiag("invalid_demand_status", fmt.Sprintf("invalid demand status %q", demand.Status), demand.ID))
-	}
-	if !demand.IsLevelled() && !isHourUnit(demand.Unit) {
-		*errors = append(*errors, demandDiag("invalid_unlevelled_demand_unit", "levelled false requires an hour unit", demand.ID))
-	}
-	validateDemandTiming(errors, demand)
 }
 
 func applyDemandSetItem(demand *domain.ResourceDemand, item DemandSetItem) {
@@ -372,6 +381,9 @@ func resourceDemandsEqual(before, after domain.ResourceDemand) bool {
 }
 
 func validateDemandMove(errors *[]Diagnostic, ws domain.Workspace, old domain.ResourceDemand, newID string, req DemandMoveRequest) {
+	if !finiteDemandAmounts(old) {
+		*errors = append(*errors, demandDiag("invalid_demand_amount", "existing demand amounts must be finite", old.ID))
+	}
 	if old.Status == "superseded" || old.Status == "cancelled" || old.Status == "consumed" {
 		*errors = append(*errors, demandDiag("demand_not_movable", fmt.Sprintf("resource demand %s has status %s", old.ID, old.Status), old.ID))
 	}
@@ -402,21 +414,6 @@ func validateDemandMove(errors *[]Diagnostic, ws domain.Workspace, old domain.Re
 		probe.PlannedAmount, probe.RemainingAmount = *req.Amount, domain.Amount(*req.Amount)
 	}
 	validateDemandFields(errors, ws, probe, false)
-}
-
-func validateDemandTiming(errors *[]Diagnostic, demand domain.ResourceDemand) {
-	startValid, finishValid := true, true
-	if demand.Timing.EarliestStart != "" && !validDate(demand.Timing.EarliestStart) {
-		*errors = append(*errors, demandDiag("invalid_demand_earliest_start", "earliest-start must use YYYY-MM-DD", demand.ID))
-		startValid = false
-	}
-	if demand.Timing.LatestFinish != "" && !validDate(demand.Timing.LatestFinish) {
-		*errors = append(*errors, demandDiag("invalid_demand_latest_finish", "latest-finish must use YYYY-MM-DD", demand.ID))
-		finishValid = false
-	}
-	if startValid && finishValid && demand.Timing.EarliestStart != "" && demand.Timing.LatestFinish != "" && demand.Timing.LatestFinish < demand.Timing.EarliestStart {
-		*errors = append(*errors, demandDiag("invalid_demand_timing_range", "latest-finish is before earliest-start", demand.ID))
-	}
 }
 
 func demandAudits(operation string, demands []domain.ResourceDemand, changes []DemandChange, reason, actor, evidence, occurredAt string, dryRun bool) []domain.AuditRecord {

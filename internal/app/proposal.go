@@ -167,6 +167,10 @@ func (s ProposalService) Show(ctx context.Context, req ProposalShowRequest) (Pro
 	}
 	for _, proposal := range ws.Proposals {
 		if proposal.ID == req.ID {
+			if diag := nonfiniteProposalAmount(proposal); diag != nil {
+				result.Errors = append(result.Errors, *diag)
+				return result, ErrValidationFailed
+			}
 			result.Proposal = proposal
 			return result, nil
 		}
@@ -391,11 +395,18 @@ func (s ProposalService) decide(ctx context.Context, req ProposalDecisionRequest
 		return result, ErrValidationFailed
 	}
 
-	result.Proposal = proposal
 	result.PreviousStatus = proposal.Status
 	decided := proposal
 	decided.Status = decision
 	result.Proposal = decided
+	if diag := nonfiniteProposalAmount(proposal); diag != nil {
+		// Keep the stored suggestion intact when rejecting the proposal.
+		result.Proposal.SuggestedChange.Value = nil
+		if decision == "accepted" {
+			result.Errors = append(result.Errors, *diag)
+			return result, ErrValidationFailed
+		}
+	}
 	audit := proposalDecisionAuditRecord(req, decided, decision)
 	result.AuditRecordPreview = audit
 	taskStatusChanges, taskStatusErrors := proposalTaskStatusApplyChanges(ws, decided, decision)
@@ -868,6 +879,16 @@ func parseDependencyStatusProposalPath(path string) (string, bool) {
 	return dependencyID, dependencyID != ""
 }
 
+func nonfiniteProposalAmount(proposal domain.Proposal) *Diagnostic {
+	if proposal.Type == "update_remaining_work" {
+		if value, ok := numericSuggestedValue(proposal.SuggestedChange.Value); ok && !finiteAmount(value) {
+			diag := demandDiag("invalid_remaining_amount", "suggested remaining_amount must be finite", proposal.TargetRef.ID)
+			return &diag
+		}
+	}
+	return nil
+}
+
 func proposalResourceDemandApplyChanges(ws domain.Workspace, proposal domain.Proposal, decision string) ([]ProposalResourceDemandChange, []Diagnostic) {
 	if decision != "accepted" || proposal.Type != "update_remaining_work" {
 		return nil, nil
@@ -910,7 +931,7 @@ func proposalResourceDemandApplyChanges(ws domain.Workspace, proposal domain.Pro
 		})
 		return nil, errors
 	}
-	if newValue < 0 {
+	if !validAmount(newValue) {
 		errors = append(errors, Diagnostic{
 			Code:     "invalid_remaining_amount",
 			Message:  fmt.Sprintf("proposal %s suggested remaining_amount must be non-negative", proposal.ID),
@@ -921,6 +942,12 @@ func proposalResourceDemandApplyChanges(ws domain.Workspace, proposal domain.Pro
 	}
 	for _, demand := range ws.ResourceDemands {
 		if demand.ID == proposal.TargetRef.ID {
+			after := demand
+			after.RemainingAmount = domain.Amount(newValue)
+			checkDemandRemaining(&errors, after)
+			if len(errors) > 0 {
+				return nil, errors
+			}
 			if demand.HasRemaining() && demand.Remaining() == newValue {
 				return nil, nil
 			}

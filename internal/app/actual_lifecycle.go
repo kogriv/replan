@@ -88,7 +88,6 @@ func (s ActualService) ReopenDemand(ctx context.Context, req ActualReopenDemandR
 		DryRun:        req.DryRun,
 		DemandID:      req.DemandID,
 		NewStatus:     "active",
-		NewRemaining:  req.Remaining,
 		Reason:        req.Reason,
 		PlannedWrites: []PlannedWrite{},
 		WrittenFiles:  []string{},
@@ -107,6 +106,8 @@ func (s ActualService) ReopenDemand(ctx context.Context, req ActualReopenDemandR
 	}
 	if req.Remaining != nil && !validAmount(*req.Remaining) {
 		addActualRequestError(&result.Errors, "invalid_remaining", "remaining must be a finite number, zero or greater", "resource_demand", req.DemandID)
+	} else {
+		result.NewRemaining = req.Remaining
 	}
 	if len(result.Errors) > 0 {
 		return result, ErrValidationFailed

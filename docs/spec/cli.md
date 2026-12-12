@@ -2347,6 +2347,14 @@ one changed value is required. It does not change actuals or baselines. Its
 audit reason lists only the fields that changed; command JSON keeps the full
 before and after demands.
 
+Preview and apply check the resulting demand. A consumed demand with nonzero
+remaining work fails with `consumed_demand_has_remaining`. Set `--remaining 0`
+alongside `--status consumed` or use `actual close-demand` to clear the work.
+Omitted remaining work counts as zero. Cancellation preserves uncompleted work.
+The same rule applies to remaining-work updates, scenarios and accepted proposals.
+Nonfinite amounts fail validation with JSON diagnostics. Responses omit demand
+records containing nonfinite numbers. A rejected batch writes no data or audit.
+
 `move` requires exactly one target. It creates a new active demand with the
 old task, role, unit, criticality and timing. Planned and remaining equal the
 old remaining amount unless `--amount` is given. The old demand becomes

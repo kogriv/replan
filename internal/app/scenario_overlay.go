@@ -33,16 +33,72 @@ func ApplyScenarioOverlay(ws domain.Workspace, scenarioID string) ScenarioOverla
 		return result
 	}
 	result.Scenario = scenario
-	for _, change := range scenario.Changes {
-		if errDiag, ok := applyScenarioChange(&result.Workspace, scenario, change); !ok {
-			result.Errors = append(result.Errors, errDiag)
-		}
-	}
-	if len(result.Errors) == 0 {
-		changes := buildScenarioApplyChangesForTaskDates(ws, scenario)
-		result.Errors = append(result.Errors, scenarioTaskDateRangeDiagnostics(ws, changes)...)
+	result.Errors = append(result.Errors, projectScenarioChanges(&result.Workspace, scenario, false)...)
+	if len(result.Errors) != 0 {
+		// Keep the diagnostics without exposing a partially applied scenario.
+		result.Workspace = cloneWorkspace(ws)
 	}
 	return result
+}
+
+// Decisions project only the fields that application can write to demands
+// and their task windows. Approval leaves unsupported edits to application.
+func projectScenarioChanges(ws *domain.Workspace, scenario domain.Scenario, decision bool) []Diagnostic {
+	var diagnostics []Diagnostic
+	demands := map[string]bool{}
+	tasks := map[string]bool{}
+	for _, change := range scenario.Changes {
+		kind, id, field := scenarioChangeTarget(change.Path)
+		amount := kind == "resource_demands" && (field == "planned_amount" || field == "remaining_amount")
+		date := kind == "tasks" && (field == "planned_start" || field == "planned_finish")
+		if decision && (!isSetOperation(change.Op) || (!amount && !date)) {
+			continue
+		}
+		if diag, ok := applyScenarioChange(ws, scenario, change); !ok {
+			if !decision || !date {
+				diagnostics = append(diagnostics, diag)
+			}
+			continue
+		}
+		switch {
+		case date:
+			tasks[id] = true
+		case amount || (kind == "resource_demands" && field == "earliest_start"):
+			demands[id] = true
+		}
+	}
+	if len(diagnostics) != 0 || (len(tasks) == 0 && len(demands) == 0) {
+		return diagnostics
+	}
+	if !decision {
+		diagnostics = projectedTaskDateDiagnostics(ws.Tasks, tasks)
+	}
+
+	// A later set can repair an intermediate amount or inherited date bound.
+	// Check each affected demand once, after all changes have been projected.
+	validation := ValidateResult{Errors: diagnostics}
+	v := workspaceValidator{result: &validation}
+	taskByID := make(map[string]domain.Task, len(ws.Tasks))
+	for _, task := range ws.Tasks {
+		taskByID[task.ID] = task
+	}
+	for _, demand := range ws.ResourceDemands {
+		if !demands[demand.ID] && !tasks[demand.TaskRef.ID] {
+			continue
+		}
+		checkDemandRemaining(&validation.Errors, demand)
+		v.planDemand(demand, taskByID[demand.TaskRef.ID])
+	}
+	return validation.Errors
+}
+
+// Scenario IDs can contain dots. Only the first and last dots delimit fields.
+func scenarioChangeTarget(path string) (kind, id, field string) {
+	kind, rest, _ := strings.Cut(path, ".")
+	if dot := strings.LastIndexByte(rest, '.'); dot >= 0 {
+		return kind, rest[:dot], rest[dot+1:]
+	}
+	return kind, "", rest
 }
 
 // scenarioSetHandlers maps a set or replace change's path, by prefix and
@@ -237,16 +293,6 @@ func applyScenarioDependencyStatus(ws *domain.Workspace, scenario domain.Scenari
 	}, false
 }
 
-func buildScenarioApplyChangesForTaskDates(ws domain.Workspace, scenario domain.Scenario) []ScenarioApplyChange {
-	var changes []ScenarioApplyChange
-	for _, change := range scenario.Changes {
-		if applyChange, ok := scenarioApplyTaskDateChange(ws, scenario, change); ok {
-			changes = append(changes, applyChange)
-		}
-	}
-	return changes
-}
-
 func unsupportedScenarioApplyChange(scenario domain.Scenario, change domain.ScenarioChange) Diagnostic {
 	return Diagnostic{
 		Code:     "unsupported_scenario_apply_change",
@@ -289,10 +335,10 @@ func applyScenarioDemandAmount(ws *domain.Workspace, scenario domain.Scenario, c
 		}, false
 	}
 	amount, ok := scenarioNumericAmount(change.Value)
-	if !ok || amount < 0 {
+	if !ok || !validAmount(amount) {
 		return Diagnostic{
 			Code:     "invalid_scenario_change_value",
-			Message:  fmt.Sprintf("scenario %s %s change for %s must be a non-negative number", scenario.ID, field, demandID),
+			Message:  fmt.Sprintf("scenario %s %s change for %s must be a finite non-negative number", scenario.ID, field, demandID),
 			Severity: "error",
 			Target:   Target{Kind: "resource_demand", ID: demandID},
 		}, false

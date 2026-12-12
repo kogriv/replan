@@ -193,6 +193,9 @@ func (s ScenarioService) Show(ctx context.Context, req ScenarioShowRequest) (Sce
 		})
 		return result, ErrValidationFailed
 	}
+	if result.Errors = scenarioDisplayAmountErrors(scenario); len(result.Errors) > 0 {
+		return result, ErrValidationFailed
+	}
 	result.Scenario = scenario
 	result.DisplayChanges = scenarioDisplayChanges(ws, scenario)
 	return result, nil
@@ -390,6 +393,9 @@ func (s ScenarioService) Diff(ctx context.Context, req ScenarioDiffRequest) (Sce
 		return result, ErrValidationFailed
 	}
 
+	if result.Errors = scenarioDisplayAmountErrors(scenario); len(result.Errors) > 0 {
+		return result, ErrValidationFailed
+	}
 	workload, err := calculateWorkspaceWorkload(s.loader.ProjectPath(), ws, nil, WorkloadRequest{Week: req.Week})
 	result.ScenarioName = scenario.Name
 	result.Changes = scenario.Changes
@@ -456,7 +462,33 @@ func validateScenarioDecision(ws domain.Workspace, req ScenarioApplyRequest, ope
 			Target:   Target{Kind: "evidence", ID: req.EvidenceID},
 		})
 	}
+	if ok {
+		scratch := domain.Workspace{
+			Tasks:           append([]domain.Task(nil), ws.Tasks...),
+			ResourceDemands: append([]domain.ResourceDemand(nil), ws.ResourceDemands...),
+		}
+		diagnostics = append(diagnostics, projectScenarioChanges(&scratch, scenario, true)...)
+	}
 	return scenario, ok, diagnostics
+}
+
+// Show and diff echo raw changes, including overwritten and unsupported ones.
+func scenarioDisplayAmountErrors(scenario domain.Scenario) []Diagnostic {
+	diagnostics := []Diagnostic{}
+	var scratch domain.Workspace
+	for _, change := range scenario.Changes {
+		kind, _, field := scenarioChangeTarget(change.Path)
+		if kind != "resource_demands" || (field != "remaining_amount" && field != "planned_amount") {
+			continue
+		}
+		if value, ok := scenarioNumericAmount(change.Value); !ok || finiteAmount(value) {
+			continue
+		}
+		if diag, ok := applyScenarioDemandAmount(&scratch, scenario, change, field); !ok {
+			diagnostics = append(diagnostics, diag)
+		}
+	}
+	return diagnostics
 }
 
 type scenarioAcceptanceWriter interface {
@@ -788,8 +820,12 @@ func scenarioTaskDateRangeDiagnostics(ws domain.Workspace, changes []ScenarioApp
 			changed[change.TargetID] = true
 		}
 	}
+	return projectedTaskDateDiagnostics(cloned.Tasks, changed)
+}
+
+func projectedTaskDateDiagnostics(tasks []domain.Task, changed map[string]bool) []Diagnostic {
 	var diagnostics []Diagnostic
-	for _, task := range cloned.Tasks {
+	for _, task := range tasks {
 		if !changed[task.ID] {
 			continue
 		}
@@ -850,7 +886,7 @@ func scenarioApplyDemandAmountChange(ws domain.Workspace, scenario domain.Scenar
 		return ScenarioApplyChange{}, false
 	}
 	amount, ok := scenarioNumericAmount(change.Value)
-	if !ok || amount < 0 {
+	if !ok || !validAmount(amount) {
 		return ScenarioApplyChange{}, false
 	}
 	for _, demand := range ws.ResourceDemands {

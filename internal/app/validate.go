@@ -333,18 +333,12 @@ func (v *workspaceValidator) resourceDemands(demands []domain.ResourceDemand) {
 	}
 }
 
-func (v *workspaceValidator) resourceDemand(demand domain.ResourceDemand) {
+func (v *workspaceValidator) demandState(demand domain.ResourceDemand) {
 	const kind = "resource_demand"
-	v.register(kind, demand.ID)
-	v.resolves(demand.TaskRef, kind, demand.ID, "demand task_ref")
 	if demand.Status != "" && !domain.ValidResourceDemandStatus(demand.Status) {
 		v.errorf("invalid_resource_demand_status", kind, demand.ID, "invalid resource demand status %q", demand.Status)
 	}
-	// Consumed means nothing is left. An omitted remainder already reads as
-	// zero. A recorded positive remainder still counts as load.
-	if demand.Status == "consumed" && demand.HasRemaining() && demand.Remaining() != 0 {
-		v.errorf("consumed_demand_has_remaining", kind, demand.ID, "consumed resource demand must have a zero remaining amount")
-	}
+	checkDemandRemaining(&v.result.Errors, demand)
 	if demand.Unit == "" {
 		v.errorf("missing_unit", kind, demand.ID, "resource demand unit is required")
 	}
@@ -354,6 +348,13 @@ func (v *workspaceValidator) resourceDemand(demand domain.ResourceDemand) {
 	if demand.ResourceClass == "" {
 		v.errorf("missing_resource_class", kind, demand.ID, "resource demand resource_class is required")
 	}
+}
+
+func (v *workspaceValidator) resourceDemand(demand domain.ResourceDemand) {
+	const kind = "resource_demand"
+	v.register(kind, demand.ID)
+	v.resolves(demand.TaskRef, kind, demand.ID, "demand task_ref")
+	v.demandState(demand)
 	hasResource := demand.ResourceRef.ID != ""
 	hasPool := demand.ResourcePoolRef.ID != ""
 	if !hasResource && !hasPool {
@@ -943,9 +944,20 @@ func taskPlanningDiagnostics(ws domain.Workspace) []Diagnostic {
 	return diagnostics
 }
 
-// validAmount accepts finite amounts of zero or more.
+// Check the resulting state. An omitted remainder reads as zero, and
+// cancelled demands can retain work that was never done.
+func checkDemandRemaining(errors *[]Diagnostic, demand domain.ResourceDemand) {
+	if demand.Status == "consumed" && demand.Remaining() != 0 {
+		*errors = append(*errors, demandDiag("consumed_demand_has_remaining", "consumed resource demand must have a zero remaining amount", demand.ID))
+	}
+}
+
+func finiteAmount(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
 func validAmount(v float64) bool {
-	return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0
+	return finiteAmount(v) && v >= 0
 }
 
 func dependencyPlanningDiagnostics(ws domain.Workspace) []Diagnostic {

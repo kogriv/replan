@@ -757,6 +757,11 @@ func validateSetRemainingItems(errors *[]Diagnostic, ws domain.Workspace, req Ac
 			seen[item.DemandID] = true
 		}
 		demand, ok := validateSetRemainingRequest(errors, ws, itemReq)
+		if ok && validAmount(item.Amount) {
+			after := demand
+			after.RemainingAmount = domain.Amount(item.Amount)
+			checkDemandRemaining(errors, after)
+		}
 		if ok && len(*errors) == start {
 			unit := item.Unit
 			if unit == "" {
