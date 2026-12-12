@@ -5,7 +5,9 @@
     <div class="replan-gantt__sub">#<%= h task["work_package_id"] %> · <%= h task["status"] %> · <%= h task["window"] %></div>
   </div>
   <div class="replan-gantt__track" style="width: <%= gantt.width %>px;">
-    <a class="replan-gantt__bar<%= task["closed"] ? " -done" : "" %>" href="<%= h panel %>" style="left: <%= task["bar"]["left"] %>px; width: <%= task["bar"]["width"] %>px;" title="<%= h task["title"] %>: <%= h task["window"] %>"></a>
+    <% if task["bar"] %>
+      <a class="replan-gantt__bar<%= task["closed"] ? " -done" : "" %>" href="<%= h panel %>" style="left: <%= task["bar"]["left"] %>px; width: <%= task["bar"]["width"] %>px;" title="<%= h task["title"] %>: <%= h task["window"] %>"></a>
+    <% end %>
   </div>
 </div>
 <% if show_lanes %>

@@ -1251,7 +1251,7 @@ func writeDashboardOpenProjectHTML(w io.Writer, op DashboardOpenProject) error {
 
 //nolint:gocyclo // This renderer writes one ordered HTML chart; keeping conditional fragments together makes the byte-stable document structure auditable.
 func writeDashboardGanttChartHTML(w io.Writer, gantt DashboardGanttView) error {
-	if len(gantt.Tasks) == 0 || gantt.DayCount == 0 {
+	if gantt.DayCount == 0 {
 		_, err := fmt.Fprint(w, "<section>\n<h2>Gantt</h2>\n<p class=\"muted\">No scheduled tasks with planned start and finish dates.</p>\n</section>\n")
 		return err
 	}
@@ -1345,6 +1345,13 @@ func writeDashboardGanttChartHTML(w io.Writer, gantt DashboardGanttView) error {
 			}
 		}
 	}
+	for _, task := range gantt.Unscheduled {
+		for _, allocation := range task.Allocations {
+			if err := writeDashboardGanttAllocationHTML(w, gantt, allocation); err != nil {
+				return err
+			}
+		}
+	}
 	_, err := fmt.Fprint(w, "</div>\n</div>\n</section>\n")
 	return err
 }
@@ -1375,7 +1382,12 @@ func writeDashboardGanttAllocationHTML(w io.Writer, gantt DashboardGanttView, al
 	}
 	fillPercent := 8.0
 	intensityLabel := "capacity unknown"
-	if allocation.CapacityKnown {
+	if allocation.CapacityKnown && allocation.WindowCapacity == 0 && allocation.IntensityPercent == 0 {
+		intensityLabel = "zero capacity"
+		if allocation.OverCapacity {
+			fillPercent = 100
+		}
+	} else if allocation.CapacityKnown {
 		fillPercent = allocation.IntensityPercent
 		if fillPercent < 8 {
 			fillPercent = 8
@@ -1456,12 +1468,16 @@ func writeDashboardGanttResourceLoadHTML(w io.Writer, gantt DashboardGanttView) 
 		if name == "" {
 			name = load.ResourceID
 		}
+		capacityLabel := formatAmount(load.Capacity)
+		if !load.CapacityKnown && load.Capacity == 0 {
+			capacityLabel = "unknown"
+		}
 		if _, err := fmt.Fprintf(w, "<div class=\"gantt-row\"><div class=\"gantt-task-cell\"><span class=\"gantt-task-title\">%s</span><span class=\"code muted\">%s</span><div class=\"gantt-indicators\"><span class=\"badge\">planned %s %s</span><span class=\"badge\">capacity %s %s/week</span>",
 			html.EscapeString(name),
 			html.EscapeString(load.ResourceID),
 			formatAmount(load.Planned),
 			html.EscapeString(load.Unit),
-			formatAmount(load.Capacity),
+			capacityLabel,
 			html.EscapeString(load.Unit)); err != nil {
 			return err
 		}
@@ -1498,20 +1514,31 @@ func writeDashboardGanttResourceLoadHTML(w io.Writer, gantt DashboardGanttView) 
 			if heightPercent > 100 {
 				heightPercent = 100
 			}
+			capacityLabel := formatAmount(bucket.Capacity)
+			utilization := formatGanttAmount(bucket.UtilizationPct) + "%"
+			if bucket.Capacity == 0 {
+				utilization = "unavailable"
+				if !bucket.CapacityKnown {
+					capacityLabel = "unknown"
+				}
+				if bucket.OverCapacity {
+					heightPercent = 100
+				}
+			}
 			className := "gantt-load-bucket"
 			if bucket.OverCapacity {
 				className += " overloaded"
 			}
-			if _, err := fmt.Fprintf(w, "<div class=\"%s\" title=\"%s · %s to %s · planned %s %s · capacity %s %s · utilization %s%%\"><div class=\"gantt-load-fill\" style=\"--load-height: %.1f%%;\"></div></div>",
+			if _, err := fmt.Fprintf(w, "<div class=\"%s\" title=\"%s · %s to %s · planned %s %s · capacity %s %s · utilization %s\"><div class=\"gantt-load-fill\" style=\"--load-height: %.1f%%;\"></div></div>",
 				html.EscapeString(className),
 				html.EscapeString(bucket.Label),
 				html.EscapeString(bucket.StartDate),
 				html.EscapeString(bucket.FinishDate),
 				formatAmount(bucket.Planned),
 				html.EscapeString(load.Unit),
-				formatAmount(bucket.Capacity),
+				capacityLabel,
 				html.EscapeString(load.Unit),
-				formatGanttAmount(bucket.UtilizationPct),
+				utilization,
 				heightPercent); err != nil {
 				return err
 			}

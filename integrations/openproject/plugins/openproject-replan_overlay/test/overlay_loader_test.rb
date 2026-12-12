@@ -33,6 +33,16 @@ class OverlayLoaderTest < Minitest::Test
     state["work_packages"].map { |row| row["title"] }
   end
 
+  def test_version_two_keeps_repeated_resource_ids_and_capacity_presence
+    data = overlay("alpha").merge("resources" => [
+      { "id" => "agent", "unit" => "agent_hours", "weeks" => [{ "capacity" => 0, "capacity_known" => true }] },
+      { "id" => "agent", "unit" => "tokens", "weeks" => [{ "capacity" => 0, "capacity_known" => false }] }
+    ])
+    state = Loader.new(project_identifier: "alpha", path: write("plan.json", data)).load
+    assert state["available"]
+    assert_equal data, state["overlay"]
+  end
+
   def test_the_single_file_is_shown_to_its_own_project_only
     path = write("one.json", overlay("alpha"))
     own = Loader.new(project_identifier: "alpha", path: path).load

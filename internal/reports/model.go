@@ -490,12 +490,13 @@ type DashboardOpenProjectOverlayResource struct {
 // against the capacity in effect that week. For a concurrent resource the
 // planned value is the busiest day.
 type DashboardOpenProjectOverlayWeekBucket struct {
-	Label      string  `json:"label"`
-	StartDate  string  `json:"start_date"`
-	FinishDate string  `json:"finish_date"`
-	Capacity   float64 `json:"capacity"`
-	Planned    float64 `json:"planned"`
-	Overload   float64 `json:"overload,omitempty"`
+	CapacityKnown bool    `json:"capacity_known"`
+	Label         string  `json:"label"`
+	StartDate     string  `json:"start_date"`
+	FinishDate    string  `json:"finish_date"`
+	Capacity      float64 `json:"capacity"`
+	Planned       float64 `json:"planned"`
+	Overload      float64 `json:"overload,omitempty"`
 }
 
 // DashboardOpenProjectOverlayOverloadWeek is a resource-week from the status
@@ -624,9 +625,10 @@ type DashboardOpenProjectOverlayResourceDemand struct {
 	Flags                     []string `json:"flags,omitempty"`
 	// Version 2: the lane's name, whether it is a slot, and the daily
 	// capacity in effect on the window's first working day.
-	ResourceName  string  `json:"resource_name,omitempty"`
-	Concurrent    bool    `json:"concurrent,omitempty"`
-	DailyCapacity float64 `json:"daily_capacity,omitempty"`
+	ResourceName       string  `json:"resource_name,omitempty"`
+	Concurrent         bool    `json:"concurrent,omitempty"`
+	DailyCapacityKnown bool    `json:"daily_capacity_known"`
+	DailyCapacity      float64 `json:"daily_capacity,omitempty"`
 }
 
 type DashboardOpenProjectOverlayTracking struct {
@@ -772,11 +774,12 @@ type DashboardGanttResourceAllocation struct {
 }
 
 type DashboardGanttResourceLoad struct {
+	CapacityKnown bool    `json:"capacity_known"`
 	ResourceID    string  `json:"resource_id"`
 	ResourceName  string  `json:"resource_name,omitempty"`
 	ResourceClass string  `json:"resource_class,omitempty"`
 	Unit          string  `json:"unit,omitempty"`
-	Capacity      float64 `json:"capacity,omitempty"`
+	Capacity      float64 `json:"capacity"`
 	Planned       float64 `json:"planned,omitempty"`
 	Overload      float64 `json:"overload,omitempty"`
 	BucketType    string  `json:"bucket_type,omitempty"`
@@ -792,10 +795,11 @@ type DashboardGanttResourceLoad struct {
 }
 
 type DashboardGanttResourceLoadBucket struct {
+	CapacityKnown    bool    `json:"capacity_known"`
 	Label            string  `json:"label"`
 	StartDate        string  `json:"start_date"`
 	FinishDate       string  `json:"finish_date"`
-	Capacity         float64 `json:"capacity,omitempty"`
+	Capacity         float64 `json:"capacity"`
 	Planned          float64 `json:"planned,omitempty"`
 	UtilizationRatio float64 `json:"utilization_ratio,omitempty"`
 	UtilizationPct   float64 `json:"utilization_percent,omitempty"`

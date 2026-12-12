@@ -55,11 +55,12 @@ module OpenProject
         label
       end
 
-      # The task and its lanes on an axis around the task window.
+      # The task and its lanes on an axis covering both task and demand windows.
       def gantt
         @gantt ||= begin
-          start = parse_date(row["planned_start"])
-          finish = parse_date(row["planned_finish"]) || start
+          bounds = [row["planned_start"], row["planned_finish"]]
+          Array(row["resource_demands"]).each { |lane| bounds.push(lane["start_date"], lane["finish_date"]) }
+          start, finish = bounds.filter_map { |date| parse_date(date) }.minmax
           days = start && finish ? (finish - start).to_i + 1 + (2 * MARGIN_DAYS) : 0
           GanttPresenter.new(
             overlay: @overlay.merge("work_packages" => [row]),

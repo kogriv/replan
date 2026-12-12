@@ -1,7 +1,12 @@
 package app_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -218,5 +223,220 @@ func TestOverlayClosedDemandLaneStaysVisibleWithoutLoad(t *testing.T) {
 	}
 	if len(demand.Flags) == 0 || demand.Flags[len(demand.Flags)-1] != "superseded" {
 		t.Fatalf("superseded demand lost its status history: %#v", demand.Flags)
+	}
+}
+
+func workloadDashboard(t *testing.T, ws domain.Workspace) reports.DashboardOverview {
+	t.Helper()
+	got, err := app.NewReportService(stubLoader{ws: ws}).Dashboard(context.Background(), app.DashboardReportRequest{Raw: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Exercise the JSON boundary, including non-finite amounts and omitted fields.
+	var decoded reports.DashboardOverview
+	roundTrip := func(artifact, target any) {
+		raw, err := json.Marshal(artifact)
+		if err != nil || !bytes.Contains(raw, []byte(`"capacity_known":`)) {
+			t.Fatalf("raw workload contract: %v, %s", err, raw)
+		}
+		if err := json.Unmarshal(raw, target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	roundTrip(got.Gantt, &decoded.Gantt)
+	roundTrip(got.OpenProjectOverlay, &decoded.OpenProjectOverlay)
+	return decoded
+}
+
+func TestOverlayExactUnitsAndWeeklyHighlights(t *testing.T) {
+	for _, reverse := range []bool{false, true} {
+		ws := availabilityExceptionWorkspace("unavailable", "2026-07-18")
+		ws.Availabilities = nil
+		ws.Resources[0].Class = "ai_agent"
+		task := &ws.Tasks[0]
+		task.PlannedStart, task.PlannedFinish = "2026-07-08", "2026-07-08"
+		task.SourceRefs = []domain.SourceRef{{Source: "openproject", ObjectType: "work_package", ObjectID: "1234"}}
+		ws.Capacities = nil
+		ws.ResourceDemands = nil
+		task.ResourceDemands = nil
+		for _, item := range []struct {
+			unit             string
+			amount, capacity float64
+		}{
+			{"agent_hours", 2, 1}, {"tokens", 500000, 7000000},
+		} {
+			ref := domain.Ref{Kind: "resource", ID: ws.Resources[0].ID}
+			ws.Capacities = append(ws.Capacities, domain.Capacity{ID: "capacity." + item.unit, ResourceRef: ref, Unit: item.unit, Amount: item.capacity, Period: "week", Type: "periodic_capacity"})
+			id := "demand." + item.unit
+			task.ResourceDemands = append(task.ResourceDemands, domain.Ref{Kind: "resource_demand", ID: id})
+			ws.ResourceDemands = append(ws.ResourceDemands, domain.ResourceDemand{ID: id, TaskRef: domain.Ref{Kind: "task", ID: task.ID}, ResourceRef: ref, ResourceClass: "ai_agent", Unit: item.unit, PlannedAmount: item.amount, RemainingAmount: domain.Amount(item.amount), Status: "active"})
+		}
+		if reverse {
+			slices.Reverse(ws.Capacities)
+			slices.Reverse(ws.ResourceDemands)
+			slices.Reverse(task.ResourceDemands)
+		}
+		got := workloadDashboard(t, ws)
+		loads, overlay := got.Gantt.ResourceLoads, got.OpenProjectOverlay
+		if len(loads) != 2 || len(overlay.Resources) != 2 || len(overlay.OverloadedWeeks) != 1 || overlay.OverloadedWeeks[0].Unit != "agent_hours" {
+			t.Fatalf("loads %+v, weeks %+v", loads, overlay.OverloadedWeeks)
+		}
+		for i, want := range []struct {
+			unit                                 string
+			planned, capacity, overload, partial float64
+		}{
+			{"agent_hours", 2, 1, 1, 0.1429}, {"tokens", 500000, 7000000, 0, 1000000},
+		} {
+			load, resource := loads[i], overlay.Resources[i]
+			if load.Unit != want.unit || load.Planned != want.planned || load.Capacity != want.capacity || load.Overload != want.overload || load.DailyAmounts[0] != want.planned || !load.CapacityKnown {
+				t.Errorf("load %+v", load)
+			}
+			bucket := resource.Weeks[0]
+			if resource.Unit != want.unit || bucket.Label != "2026-W28" || bucket.Planned != want.planned || bucket.Capacity != want.partial || !bucket.CapacityKnown || (bucket.Overload > 0) != (i == 0) {
+				t.Errorf("resource %+v", resource)
+			}
+		}
+		for _, lane := range overlayRow(t, overlay, task.ID).ResourceDemands {
+			if lane.Overloaded != (lane.Unit == "agent_hours") {
+				t.Errorf("lane %+v", lane)
+			}
+		}
+		var html strings.Builder
+		if err := reports.WriteDashboardGanttHTML(&html, got); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Count(html.String(), `class="gantt-allocation-bar overloaded"`) != 1 || !strings.Contains(html.String(), "planned 500000 tokens") || !strings.Contains(html.String(), "planned 2 agent_hours") {
+			t.Error("incorrect HTML units or highlights")
+		}
+	}
+}
+
+func TestOverlayDemandOnlyWeekAndUnavailableDay(t *testing.T) {
+	ws := availabilityExceptionWorkspace("unavailable", "2026-07-08")
+	ws.Tasks[0].PlannedStart, ws.Tasks[0].PlannedFinish = "2026-07-08", "2026-07-08"
+	ws.ResourceDemands[0].PlannedAmount, ws.ResourceDemands[0].RemainingAmount = 8, domain.Amount(8)
+	operator := domain.Ref{Kind: "resource", ID: "resource.operator"}
+	ws.Resources = append(ws.Resources, domain.Resource{ID: operator.ID, Class: "human"})
+	ws.Capacities = append(ws.Capacities, domain.Capacity{ID: "capacity.operator", ResourceRef: operator, Unit: "hours", Amount: 24, Period: "week", Type: "periodic_capacity"})
+	ws.Tasks = append(ws.Tasks, domain.Task{ID: "task.repair", ResourceDemands: []domain.Ref{{Kind: "resource_demand", ID: "demand.repair"}}, SourceRefs: []domain.SourceRef{{Source: "openproject", ObjectType: "work_package", ObjectID: "1234"}}})
+	ws.ResourceDemands = append(ws.ResourceDemands, domain.ResourceDemand{ID: "demand.repair", TaskRef: domain.Ref{Kind: "task", ID: "task.repair"}, ResourceRef: operator, Unit: "hours", PlannedAmount: 42, RemainingAmount: domain.Amount(40), Status: "active", Timing: domain.Timing{PreferredStart: "2026-07-13", PreferredFinish: "2026-07-13"}})
+	got := workloadDashboard(t, ws)
+	g, overlay := got.Gantt, got.OpenProjectOverlay
+	if len(g.ResourceLoads) != 2 || len(overlay.Resources) != 2 || g.DayCount != 6 || len(g.Unscheduled) != 1 || len(g.Tasks) != 1 || g.FinishDate != "2026-07-13" {
+		t.Fatalf("gantt %+v", g)
+	}
+	row := overlayRow(t, overlay, "task.repair")
+	if row.PlannedStart != "" || row.PlannedFinish != "" || row.DurationDays != 0 || len(row.ResourceDemands) != 1 || row.ResourceDemands[0].StartOffsetDays != 5 {
+		t.Fatalf("undated task %+v", row)
+	}
+	if len(overlay.OverloadedWeeks) != 1 {
+		t.Fatalf("weeks %+v", overlay.OverloadedWeeks)
+	}
+	if week := overlay.OverloadedWeeks[0]; week.Week != "2026-W29" || week.Capacity != 24 || week.Load != 40 || week.Overload != 16 {
+		t.Errorf("week %+v", week)
+	}
+	for _, load := range g.ResourceLoads {
+		if load.ResourceID == operator.ID {
+			if b := load.Buckets[1]; b.Planned != 42 || b.Capacity != 3.4286 || b.Overload != 38.5714 || load.DailyAmounts[5] != 42 {
+				t.Errorf("partial week %+v", load)
+			}
+		} else if load.DailyAmounts[0] != 8 || load.Buckets[0].Planned != 8 || load.Buckets[0].Capacity != 16 {
+			t.Errorf("Wednesday %+v", load)
+		}
+	}
+	// Removing the only dated task leaves the demand as the entire axis.
+	ws.Tasks, ws.ResourceDemands = ws.Tasks[1:], ws.ResourceDemands[1:]
+	got = workloadDashboard(t, ws)
+	if got.Gantt.DayCount != 1 || len(got.Gantt.Tasks) != 0 || got.Gantt.ResourceLoads[0].DailyAmounts[0] != 42 || len(got.OpenProjectOverlay.OverloadedWeeks) != 1 {
+		t.Errorf("demand-only axis %+v", got.Gantt)
+	}
+}
+
+func TestOverlayKnownZeroAndUnsupportedCapacity(t *testing.T) {
+	for _, mode := range []string{"zero", "unavailable", "missing", "monthly", "expired"} {
+		t.Run(mode, func(t *testing.T) {
+			ws := availabilityExceptionWorkspace("unavailable", "2026-07-08")
+			ws.Tasks[0].SourceRefs = []domain.SourceRef{{Source: "openproject", ObjectType: "work_package", ObjectID: "1234"}}
+			d := &ws.ResourceDemands[0]
+			d.Unit, d.PlannedAmount, d.RemainingAmount = "agent_hours", 2, domain.Amount(2)
+			d.Timing = domain.Timing{PreferredStart: "2026-07-08", PreferredFinish: "2026-07-08"}
+			ws.Resources[0].Class = "ai_agent"
+			ws.Capacities[0].Unit = d.Unit
+			ws.Availabilities[0].Exceptions = nil
+			switch mode {
+			case "zero":
+				ws.Capacities[0].Amount = 0
+			case "missing":
+				ws.Capacities = nil
+			case "monthly":
+				ws.Capacities[0].Period = "month"
+			case "expired":
+				ws.Capacities[0].EffectiveTo = "2026-07-05"
+			case "unavailable":
+				d.Timing = domain.Timing{}
+				for _, date := range []string{"2026-07-06", "2026-07-07", "2026-07-08", "2026-07-09", "2026-07-10"} {
+					ws.Availabilities[0].Exceptions = append(ws.Availabilities[0].Exceptions, domain.AvailabilityException{Type: "unavailable", Date: date})
+				}
+			}
+			got := workloadDashboard(t, ws)
+			load, overlay := got.Gantt.ResourceLoads[0], got.OpenProjectOverlay
+			known := mode == "zero" || mode == "unavailable"
+			want := 0.0
+			if known {
+				want = 2
+			}
+			b := overlay.Resources[0].Weeks[0]
+			if b.CapacityKnown != known || b.Capacity != 0 || b.Planned != 2 || b.Overload != want || load.Buckets[0].OverCapacity != known || load.Overload != want {
+				t.Errorf("bucket %+v, load %+v", b, load)
+			}
+			if mode == "unavailable" && !slices.Equal(load.DailyAmounts, []float64{0.4, 0.4, 0.4, 0.4, 0.4}) {
+				t.Errorf("daily %+v", load.DailyAmounts)
+			}
+			lane := overlay.WorkPackages[0].ResourceDemands[0]
+			if lane.DailyCapacityKnown != known || lane.CapacityKnown != known || lane.OverCapacity != known || lane.IntensityRatio != 0 {
+				t.Errorf("lane %+v", lane)
+			}
+			var rendered strings.Builder
+			if err := reports.WriteDashboardGanttHTML(&rendered, got); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(rendered.String(), "zero capacity") != known || strings.Contains(rendered.String(), "capacity unknown") == known {
+				t.Error("zero and unknown capacity must render distinctly")
+			}
+			if (len(overlay.OverloadedWeeks) == 1) != known || (known && overlay.OverloadedWeeks[0].Overload != 2) {
+				t.Errorf("weeks %+v", overlay.OverloadedWeeks)
+			}
+		})
+	}
+}
+
+func TestOverlayDemandOutsideDatedTaskAndPartialStatusWeek(t *testing.T) {
+	ws := availabilityExceptionWorkspace("unavailable", "2026-07-18")
+	ws.Project.DefaultStatusDate = "2026-07-10"
+	ws.Tasks[0].PlannedStart, ws.Tasks[0].PlannedFinish = "2026-07-08", "2026-07-08"
+	ws.Capacities[0].Amount = 5
+	earlier := ws.ResourceDemands[0]
+	earlier.ID = "demand.earlier"
+	earlier.Timing = domain.Timing{EarliestStart: "2026-07-01", LatestFinish: "2026-07-01"}
+	ws.ResourceDemands = append(ws.ResourceDemands, earlier)
+	ws.Tasks[0].ResourceDemands = append(ws.Tasks[0].ResourceDemands, domain.Ref{Kind: "resource_demand", ID: earlier.ID})
+	got := workloadDashboard(t, ws)
+	task := got.Gantt.Tasks[0]
+	if task.StartOffsetDays != 7 || task.PlannedStart != "2026-07-08" || task.DurationDays != 1 || len(task.Allocations) != 2 || task.Allocations[0].Overloaded || !task.Allocations[1].Overloaded {
+		t.Fatalf("task %+v", task)
+	}
+	weeks := got.OpenProjectOverlay.OverloadedWeeks
+	if len(weeks) != 1 || weeks[0].Week != "2026-W28" || weeks[0].Overload != 5 {
+		t.Fatalf("status week %+v", weeks)
+	}
+}
+
+func TestOverlayWeeklyCalculationErrorIsReported(t *testing.T) {
+	// The dashboard looks eight weeks ahead. A five-digit ISO year cannot
+	// be passed to workload, even though the status week itself is valid.
+	ws := domain.Workspace{Project: domain.Project{ID: "project.edge", DefaultStatusDate: "9999-12-20"}}
+	got, err := app.NewReportService(stubLoader{ws: ws}).Dashboard(context.Background(), app.DashboardReportRequest{})
+	if !errors.Is(err, app.ErrInvalidPlanInputs) || len(got.Errors) == 0 || !strings.Contains(got.Errors[len(got.Errors)-1].Message, "10000-W") {
+		t.Fatalf("dashboard error %v, issues %+v", err, got.Errors)
 	}
 }

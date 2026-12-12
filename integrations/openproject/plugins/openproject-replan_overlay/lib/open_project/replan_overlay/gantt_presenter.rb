@@ -44,6 +44,7 @@ module OpenProject
         @start = parse_date(span["start_date"])
         @day_count = span["day_count"].to_i
         @status_offset = span["status_offset_days"].to_i
+        @status_week = (parse_date(@overlay["status_date"]) || (@start && date_at(@status_offset)))&.strftime("%G-W%V")
         @from_offset = clamp_offset(offset_of(from) || [@status_offset - DEFAULT_DAYS_BACK, 0].max)
         @to_offset = clamp_offset(offset_of(to)&.+(1) || @day_count)
         @to_offset = [@from_offset + 7, @day_count].min if @to_offset <= @from_offset
@@ -142,12 +143,11 @@ module OpenProject
 
       def tasks
         @tasks ||= Array(overlay["work_packages"])
-                   .select { |row| visible?(row["start_offset_days"], row["duration_days"]) }
                    .sort_by { |row| [row["start_offset_days"].to_i, row["planned_finish"].to_s, row["work_package_id"].to_s] }
-                   .map { |row| task(row) }
+                   .filter_map { |row| task(row) }
       end
 
-      # One row per resource the plan uses, grouped by class, with a bar for
+      # One row per resource and exact unit, grouped by class, with a bar for
       # every visible week that has planned load. The bar's height is the
       # week's planned load over its capacity. Above 100% the hump is marked
       # "over" only where RePlan's workload still finds the week overloaded,
@@ -173,13 +173,14 @@ module OpenProject
         sub = [class_label(resource["class"]), unit, resource["concurrent"] ? "busiest day" : nil]
         {
           "resource_id" => resource["id"].to_s,
+          "unit" => resource["unit"].to_s,
           "name" => name,
           "sub" => sub.reject { |part| part.to_s.empty? }.join(" · "),
-          "weeks" => Array(resource["weeks"]).filter_map { |week| load_week(resource["id"].to_s, name, unit, week) }
+          "weeks" => Array(resource["weeks"]).filter_map { |week| load_week(resource, name, unit, week) }
         }
       end
 
-      def load_week(resource_id, name, unit, week)
+      def load_week(resource, name, unit, week)
         start = offset_of(week["start_date"])
         finish = offset_of(week["finish_date"])
         planned = number(week["planned"])
@@ -188,37 +189,52 @@ module OpenProject
 
         capacity = number(week["capacity"])
         ratio = capacity.positive? ? planned / capacity : nil
-        still_over = overloads[[resource_id, week["label"].to_s]]
-        hump = ratio && ratio > 1.0 ? [ratio - 1.0, LOAD_HUMP_CAP].min * LOAD_LINE_PERCENT : 0
+        known = week.fetch("capacity_known", capacity.positive?)
+        still_over = overloads[[resource["id"].to_s, resource["unit"].to_s, week["label"].to_s]]
+        # Positive load at known zero gets a capped marker without a percentage.
+        height = ratio || (known ? 1.0 + LOAD_HUMP_CAP : 0)
+        hump = (height - 1.0).clamp(0, LOAD_HUMP_CAP) * LOAD_LINE_PERCENT
         {
           "label" => week["label"].to_s,
           "box" => box(start, finish - start + 1),
-          "past" => finish < @status_offset,
-          "capacity_known" => !ratio.nil?,
-          "fill_percent" => ratio ? ([ratio, 1.0].min * LOAD_LINE_PERCENT).round(1) : 0,
+          "past" => week["label"].to_s < @status_week.to_s,
+          "capacity_known" => known,
+          "fill_percent" => ([height, 1.0].min * LOAD_LINE_PERCENT).round(1),
           "hump_percent" => hump.round(1),
           "over" => hump.positive? && !still_over.nil?,
-          "title" => load_title(name, unit, week, start, finish, planned, capacity, ratio, still_over)
+          "title" => load_title(name, unit, week, start, finish, planned, capacity, ratio, known, still_over)
         }
       end
 
-      # resource id and ISO week of every resource-week still overloaded.
+      # Older rows without a unit are safe only for a single-unit resource.
       def overloads
-        @overloads ||= Array(overlay["overloaded_weeks"]).to_h do |row|
-          [[row["resource_id"].to_s, row["week"].to_s], row]
+        @overloads ||= begin
+          resources = Array(overlay["resources"]).group_by { |resource| resource["id"].to_s }
+          Array(overlay["overloaded_weeks"]).each_with_object({}) do |row, index|
+            id = row["resource_id"].to_s
+            unit = row["unit"].to_s
+            if unit.empty?
+              units = Array(resources[id]).map { |resource| resource["unit"].to_s }.uniq
+              next unless units.one?
+
+              unit = units.first
+            end
+            index[[id, unit, row["week"].to_s]] = row
+          end
         end
       end
 
-      def load_title(name, unit, week, start, finish, planned, capacity, ratio, still_over)
+      def load_title(name, unit, week, start, finish, planned, capacity, ratio, known, still_over)
         tip = "#{name}, #{week['label']} (#{date_label(date_at(start))} – #{date_label(date_at(finish))}): "
-        return "#{tip}#{amount_label(planned)} #{unit} planned, no capacity set for this week" unless ratio
+        return "#{tip}#{amount_label(planned)} #{unit} planned, no capacity set for this week" unless known
 
-        tip += "#{amount_label(planned)} of #{amount_label(capacity)} #{unit} planned, #{(ratio * 100).round}%"
+        tip += "#{amount_label(planned)} of #{amount_label(capacity)} #{unit} planned"
+        tip += ", #{(ratio * 100).round}%" if ratio
         if still_over
           tip + "; still overloaded: #{amount_label(number(still_over['load']))} #{unit} to do, " \
                 "#{amount_label(number(still_over['overload']))} over"
-        elsif ratio > 1.0
-          tip + "; the plan went over capacity, but no overload remains: that work is done or moved"
+        elsif planned > capacity
+          tip + "; the plan went over capacity, but no overload remains for the full week"
         else
           tip
         end
@@ -230,7 +246,11 @@ module OpenProject
 
       def task(row)
         start = row["start_offset_days"].to_i
-        duration = [row["duration_days"].to_i, 1].max
+        duration = row["duration_days"].to_i
+        bar = box(start, duration) if duration.positive? && visible?(start, duration)
+        lanes = Array(row["resource_demands"]).filter_map { |demand| lane(demand) }
+        return unless bar || lanes.any?
+
         {
           "work_package_id" => row["work_package_id"].to_s,
           "work_package_url" => row["work_package_url"].to_s,
@@ -239,8 +259,8 @@ module OpenProject
           "status" => row["tracking_status"].to_s.tr("_", " "),
           "closed" => CLOSED_STATUSES.include?(row["tracking_status"].to_s),
           "window" => window_label(row["planned_start"], row["planned_finish"]),
-          "bar" => box(start, duration),
-          "lanes" => Array(row["resource_demands"]).filter_map { |demand| lane(demand) }
+          "bar" => bar,
+          "lanes" => lanes
         }
       end
 
@@ -253,19 +273,27 @@ module OpenProject
 
         per_day = number(demand["amount_per_day"])
         capacity = number(demand["daily_capacity"])
+        known = demand.fetch("daily_capacity_known", capacity.positive?)
         ratio = capacity.positive? ? per_day / capacity : nil
+        over = known && per_day > capacity
         name = demand["resource_name"].to_s.empty? ? demand["resource_id"].to_s : demand["resource_name"].to_s
         amount = "#{amount_label(number(demand['planned_amount']))} #{unit_label(demand['unit'])}"
         tip = "#{name}: #{amount} over #{duration} #{duration == 1 ? 'day' : 'days'}"
-        tip += ratio ? ", #{(ratio * 100).round}% of daily capacity" : ", capacity unknown"
+        tip += if ratio
+                 ", #{(ratio * 100).round}% of daily capacity"
+               elsif known
+                 ", zero daily capacity"
+               else
+                 ", capacity unknown"
+               end
         {
           "name" => name,
           "resource_id" => demand["resource_id"].to_s,
           "amount" => amount,
           "box" => box(start, duration),
-          "capacity_known" => !ratio.nil?,
-          "fill_percent" => ratio ? ([ratio, 100.0 / LINE_PERCENT].min * LINE_PERCENT).round(1) : 0,
-          "over" => !ratio.nil? && ratio > 1.0,
+          "capacity_known" => known,
+          "fill_percent" => ratio ? ([ratio, 100.0 / LINE_PERCENT].min * LINE_PERCENT).round(1) : (over ? 100 : 0),
+          "over" => over,
           "line_percent" => LINE_PERCENT,
           "title" => tip
         }

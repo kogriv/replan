@@ -137,6 +137,55 @@ class GanttPresenterTest < Minitest::Test
     assert_match(/no capacity set/, weeks[4]["title"])
   end
 
+  def test_overloads_match_exact_units_and_weeks_in_either_order
+    hours = { "id" => "agent", "unit" => "agent_hours", "weeks" => [
+      week("2026-W38", "2026-09-14", "2026-09-20", planned: 2, capacity: 1),
+      week("2026-W39", "2026-09-21", "2026-09-27", planned: 2, capacity: 1)
+    ] }
+    tokens = { "id" => "agent", "unit" => "tokens", "weeks" => [
+      week("2026-W38", "2026-09-14", "2026-09-20", planned: 500_000, capacity: 400_000)
+    ] }
+    over = { "resource_id" => "agent", "unit" => "agent_hours", "week" => "2026-W38", "load" => 2, "overload" => 1 }
+    [hours, tokens].permutation.each do |resources|
+      data = overlay([]).merge("resources" => resources, "overloaded_weeks" => [over])
+      rows = OpenProject::ReplanOverlay::GanttPresenter.new(overlay: data).load_rows.to_h { |r| [r["unit"], r["weeks"]] }
+      assert_equal [true, false], rows["agent_hours"].map { |w| w["over"] }
+      assert_match(/2 of 1 agent h planned, 200%.*1 over/, rows["agent_hours"].first["title"])
+      refute rows["tokens"].first["over"]
+      assert_match(/500000 of 400000 tokens planned, 125%/, rows["tokens"].first["title"])
+      refute_match(/still overloaded/, rows["tokens"].first["title"])
+      data["overloaded_weeks"] = [over.reject { |key, _| key == "unit" }]
+      ambiguous = OpenProject::ReplanOverlay::GanttPresenter.new(overlay: data).load_rows
+      refute ambiguous.any? { |r| r["weeks"].any? { |w| w["over"] } }
+    end
+  end
+
+  def test_known_zero_has_a_visible_marker_without_a_ratio
+    zero = week("2026-W38", "2026-09-14", "2026-09-14", planned: 2, capacity: 0).merge("capacity_known" => true)
+    unknown = week("2026-W39", "2026-09-21", "2026-09-27", planned: 2, capacity: 0).merge("capacity_known" => false)
+    resource = { "id" => "agent", "unit" => "agent_hours", "weeks" => [zero, unknown] }
+    over = { "resource_id" => "agent", "week" => "2026-W38", "unit" => "agent_hours", "load" => 2, "overload" => 2 }
+    data = overlay([]).merge("resources" => [resource], "overloaded_weeks" => [over])
+    data["span"]["status_offset_days"] = 44
+    first, second = OpenProject::ReplanOverlay::GanttPresenter.new(overlay: data).load_rows.first["weeks"]
+    refute first["past"]
+    assert_equal [true, true, 55.0, 44.0], first.values_at("capacity_known", "over", "fill_percent", "hump_percent")
+    assert_match(/2 of 0 agent h planned.*2 over/, first["title"])
+    refute_match(/%|Infinity|NaN/, first["title"])
+    refute second["capacity_known"]
+    refute second["over"]
+    assert_match(/no capacity set/, second["title"])
+  end
+
+  def test_dated_lane_does_not_create_a_task_bar
+    lane = demand(42, 1, per_day: 8, capacity: 0).merge("daily_capacity_known" => true)
+    undated = row("u", 0, 0, demands: [lane]).merge("planned_start" => nil, "planned_finish" => nil)
+    task = gantt([undated]).tasks.first
+    assert_nil task["bar"]
+    assert_equal [true, true, 100], task["lanes"].first.values_at("capacity_known", "over", "fill_percent")
+    assert_match(/zero daily capacity/, task["lanes"].first["title"])
+  end
+
   def test_a_version_1_overlay_has_no_gantt
     refute OpenProject::ReplanOverlay::GanttPresenter.new(overlay: { "work_packages" => [] }).available?
   end

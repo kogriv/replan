@@ -290,7 +290,13 @@ func (s ReportService) Dashboard(ctx context.Context, req DashboardReportRequest
 	overview.Health.ErrorCount = len(overview.Errors)
 	overview.NextActions = dashboardNextActions(ws, overview)
 	overview.PlannedForPeople = plannedForPeopleThisWeek(ws, week)
-	overview.WorkloadPage, overview.ScenariosPage, overview.ProposalsPage, overview.EstimatesPage = s.dashboardPages(ctx, canonicalWS, overview, req.Raw)
+	var pageErr error
+	overview.WorkloadPage, overview.ScenariosPage, overview.ProposalsPage, overview.EstimatesPage, pageErr = s.dashboardPages(ctx, canonicalWS, overview, req.Raw)
+	if pageErr != nil {
+		overview.Errors = append(overview.Errors, reports.ReportIssue{Code: "dashboard_workload_failed", Severity: "error", Message: pageErr.Error()})
+		overview.Health.ErrorCount = len(overview.Errors)
+		return overview, pageErr
+	}
 	// The overlay comes last: it carries the final warnings and the person
 	// actions to the OpenProject plugin.
 	overview.OpenProjectOverlay = dashboardOpenProjectOverlay(ws, overview, req.Raw)
@@ -999,9 +1005,9 @@ func dashboardGanttView(ws domain.Workspace, overview reports.DashboardOverview,
 		Unscheduled:   []reports.DashboardGanttTask{},
 	}
 
-	demandsByID := map[string]domain.ResourceDemand{}
+	demandsByTask := map[string][]domain.ResourceDemand{}
 	for _, demand := range ws.ResourceDemands {
-		demandsByID[demand.ID] = demand
+		demandsByTask[demand.TaskRef.ID] = append(demandsByTask[demand.TaskRef.ID], demand)
 	}
 	calibrations := map[string]DemandCalibration{}
 	if !raw {
@@ -1010,7 +1016,7 @@ func dashboardGanttView(ws domain.Workspace, overview reports.DashboardOverview,
 	overloadedResources := map[string]bool{}
 	for _, row := range workload {
 		if row.Overload > 0 {
-			overloadedResources[row.ResourceID] = true
+			overloadedResources[resourceUnitKey(row.ResourceID, row.Unit)] = true
 		}
 	}
 	warningsByTaskID := map[string][]string{}
@@ -1044,6 +1050,33 @@ func dashboardGanttView(ws domain.Workspace, overview reports.DashboardOverview,
 
 	var minStart time.Time
 	var maxFinish time.Time
+	// A dated demand extends the axis even when its task is unscheduled.
+	overloadedDemands := map[string]bool{}
+	days := workingDays(ws.Availabilities)
+	for _, task := range ws.Tasks {
+		for _, demand := range demandsByTask[task.ID] {
+			id := demandResourceID(demand)
+			span := demandWindow(demand, map[string]domain.Task{task.ID: task})
+			if id == "" || !span.dated {
+				continue
+			}
+			if minStart.IsZero() || span.start.Before(minStart) {
+				minStart = span.start
+			}
+			if maxFinish.IsZero() || span.finish.After(maxFinish) {
+				maxFinish = span.finish
+			}
+			if domain.DemandAddsLevelledLoad(demand) && overloadedResources[resourceUnitKey(id, demand.Unit)] {
+				for _, day := range spreadDays(span, days[id]) {
+					if isoWeekForTime(day) == overview.Week {
+						overloadedDemands[demand.ID] = true
+						break
+					}
+				}
+			}
+		}
+	}
+	var unscheduled []domain.Task
 	dated := []struct {
 		task   domain.Task
 		start  time.Time
@@ -1053,7 +1086,7 @@ func dashboardGanttView(ws domain.Workspace, overview reports.DashboardOverview,
 		start, startErr := time.Parse("2006-01-02", task.PlannedStart)
 		finish, finishErr := time.Parse("2006-01-02", task.PlannedFinish)
 		if startErr != nil || finishErr != nil {
-			view.Unscheduled = append(view.Unscheduled, dashboardGanttTask(task, ws, demandsByID, overloadedResources, warningsByTaskID, dependencyCountByTaskID, openDependencyCountByTaskID, openProposalByTaskID))
+			unscheduled = append(unscheduled, task)
 			continue
 		}
 		if finish.Before(start) {
@@ -1072,6 +1105,15 @@ func dashboardGanttView(ws domain.Workspace, overview reports.DashboardOverview,
 		}{task: task, start: start, finish: finish})
 	}
 
+	makeRow := func(task domain.Task) reports.DashboardGanttTask {
+		demands := demandsByTask[task.ID]
+		row := dashboardGanttTask(task, ws, demands, overloadedDemands, warningsByTaskID, dependencyCountByTaskID, openDependencyCountByTaskID, openProposalByTaskID)
+		row.Allocations = dashboardGanttAllocations(ws, task, demands, overloadedDemands, calibrations, minStart)
+		return row
+	}
+	for _, task := range unscheduled {
+		view.Unscheduled = append(view.Unscheduled, makeRow(task))
+	}
 	sort.Slice(dated, func(i, j int) bool {
 		if dated[i].start.Equal(dated[j].start) {
 			if dated[i].finish.Equal(dated[j].finish) {
@@ -1082,13 +1124,12 @@ func dashboardGanttView(ws domain.Workspace, overview reports.DashboardOverview,
 		return dated[i].start.Before(dated[j].start)
 	})
 	for _, item := range dated {
-		row := dashboardGanttTask(item.task, ws, demandsByID, overloadedResources, warningsByTaskID, dependencyCountByTaskID, openDependencyCountByTaskID, openProposalByTaskID)
+		row := makeRow(item.task)
 		row.StartOffsetDays = int(item.start.Sub(minStart).Hours() / 24)
 		row.DurationDays = int(item.finish.Sub(item.start).Hours()/24) + 1
 		if row.DurationDays < 1 {
 			row.DurationDays = 1
 		}
-		row.Allocations = dashboardGanttAllocations(ws, item.task, demandsByID, workload, overloadedResources, calibrations, minStart)
 		view.Tasks = append(view.Tasks, row)
 	}
 	sort.Slice(view.Unscheduled, func(i, j int) bool { return view.Unscheduled[i].ID < view.Unscheduled[j].ID })
@@ -1110,8 +1151,8 @@ func dashboardGanttView(ws domain.Workspace, overview reports.DashboardOverview,
 func dashboardGanttTask(
 	task domain.Task,
 	ws domain.Workspace,
-	demandsByID map[string]domain.ResourceDemand,
-	overloadedResources map[string]bool,
+	demands []domain.ResourceDemand,
+	overloadedDemands map[string]bool,
 	warningsByTaskID map[string][]string,
 	dependencyCountByTaskID map[string]int,
 	openDependencyCountByTaskID map[string]int,
@@ -1119,14 +1160,13 @@ func dashboardGanttTask(
 ) reports.DashboardGanttTask {
 	resourceSet := map[string]bool{}
 	overloadedSet := map[string]bool{}
-	for _, demandRef := range task.ResourceDemands {
-		demand := demandsByID[demandRef.ID]
+	for _, demand := range demands {
 		resourceID := demandResourceID(demand)
 		if resourceID == "" {
 			continue
 		}
 		resourceSet[resourceID] = true
-		if domain.DemandAddsLevelledLoad(demand) && overloadedResources[resourceID] {
+		if overloadedDemands[demand.ID] {
 			overloadedSet[resourceID] = true
 		}
 	}
@@ -1171,15 +1211,10 @@ func reportLeadTime(value *domain.LeadTime) *reports.TaskLeadTime {
 // dashboardGanttAllocations places each demand of a task on the Gantt. A
 // period demand's amount per day is spread over its working days, a
 // concurrent demand occupies its full amount every day (GAP-031).
-func dashboardGanttAllocations(ws domain.Workspace, task domain.Task, demandsByID map[string]domain.ResourceDemand, workload []reports.ResourceRow, overloadedResources map[string]bool, calibrations map[string]DemandCalibration, minStart time.Time) []reports.DashboardGanttResourceAllocation {
+func dashboardGanttAllocations(ws domain.Workspace, task domain.Task, demands []domain.ResourceDemand, overloadedDemands map[string]bool, calibrations map[string]DemandCalibration, minStart time.Time) []reports.DashboardGanttResourceAllocation {
 	days := workingDays(ws.Availabilities)
 	allocations := []reports.DashboardGanttResourceAllocation{}
-	capacityByResourceUnit := map[string]float64{}
-	for _, row := range workload {
-		capacityByResourceUnit[resourceUnitKey(row.ResourceID, row.Unit)] = row.Capacity
-	}
-	for _, demandRef := range task.ResourceDemands {
-		demand := demandsByID[demandRef.ID]
+	for _, demand := range demands {
 		resourceID := demandResourceID(demand)
 		if resourceID == "" {
 			continue
@@ -1219,22 +1254,18 @@ func dashboardGanttAllocations(ws domain.Workspace, task domain.Task, demandsByI
 		case isConcurrentResourceUnit(ws.Capacities, resourceID, demand.Unit):
 			amountPerDay = plannedAmount
 		default:
-			spread := spreadDays(demandSpan{start: start, finish: finish, dated: true}, days[resourceID])
-			amountPerDay = plannedAmount / float64(len(spread))
+			spread := spreadDays(span, days[resourceID])
+			if len(spread) > 0 {
+				amountPerDay = plannedAmount / float64(len(spread))
+			}
 		}
-		weeklyCapacity := capacityByResourceUnit[resourceUnitKey(resourceID, demand.Unit)]
-		windowCapacity := 0.0
+		windowCapacity, capacityKnown := resourceCapacityBetween(ws, resourceID, demand.Unit, start, finish)
+		if !domain.DemandAddsLevelledLoad(demand) {
+			windowCapacity, capacityKnown = 0, false
+		}
 		intensityRatio := 0.0
-		capacityKnown := weeklyCapacity > 0 && domain.DemandAddsLevelledLoad(demand)
-		if capacityKnown {
-			windowWeeks := float64(duration) / 7
-			if windowWeeks < 1 {
-				windowWeeks = 1
-			}
-			windowCapacity = weeklyCapacity * windowWeeks
-			if windowCapacity > 0 {
-				intensityRatio = plannedAmount / windowCapacity
-			}
+		if windowCapacity > 0 {
+			intensityRatio = plannedAmount / windowCapacity
 		}
 		allocations = append(allocations, reports.DashboardGanttResourceAllocation{
 			DemandID:                  demand.ID,
@@ -1256,8 +1287,8 @@ func dashboardGanttAllocations(ws domain.Workspace, task domain.Task, demandsByI
 			IntensityPercent:          roundDashboardFloat(intensityRatio * 100),
 			CapacityKnown:             capacityKnown,
 			AmountPerDay:              amountPerDay,
-			Overloaded:                domain.DemandAddsLevelledLoad(demand) && overloadedResources[resourceID],
-			OverCapacity:              intensityRatio > 1,
+			Overloaded:                overloadedDemands[demand.ID],
+			OverCapacity:              capacityKnown && plannedAmount > windowCapacity,
 		})
 	}
 	sort.Slice(allocations, func(i, j int) bool {
@@ -1276,9 +1307,9 @@ func dashboardGanttResourceLoads(ws domain.Workspace, view reports.DashboardGant
 	if view.DayCount <= 0 {
 		return nil
 	}
-	workloadByResourceID := map[string]reports.ResourceRow{}
+	weeklyByUnit := map[string]reports.ResourceRow{}
 	for _, row := range workload {
-		workloadByResourceID[row.ResourceID] = row
+		weeklyByUnit[resourceUnitKey(row.ResourceID, row.Unit)] = row
 	}
 	resourceByID := map[string]domain.Resource{}
 	for _, resource := range ws.Resources {
@@ -1286,16 +1317,22 @@ func dashboardGanttResourceLoads(ws domain.Workspace, view reports.DashboardGant
 	}
 	days := workingDays(ws.Availabilities)
 	viewStart, _ := time.Parse("2006-01-02", view.StartDate)
-	loadByResourceID := map[string]*reports.DashboardGanttResourceLoad{}
-	for _, task := range view.Tasks {
+	loadByUnit := map[string]*reports.DashboardGanttResourceLoad{}
+	weekStart, weekEnd, hasWeek := workloadWeekRange(view.Week)
+	for _, task := range append(view.Tasks, view.Unscheduled...) {
 		for _, allocation := range task.Allocations {
 			if allocation.Levelled != nil && !*allocation.Levelled {
 				continue
 			}
-			load := loadByResourceID[allocation.ResourceID]
+			key := resourceUnitKey(allocation.ResourceID, allocation.Unit)
+			load := loadByUnit[key]
 			if load == nil {
 				resource := resourceByID[allocation.ResourceID]
-				weekly := workloadByResourceID[allocation.ResourceID]
+				weekly := weeklyByUnit[key]
+				known := false
+				if hasWeek {
+					_, known = resourceCapacityBetween(ws, allocation.ResourceID, allocation.Unit, weekStart, weekEnd)
+				}
 				capacityPerDay := 0.0
 				if weekly.Capacity > 0 {
 					capacityPerDay = weekly.Capacity / 7
@@ -1306,6 +1343,7 @@ func dashboardGanttResourceLoads(ws domain.Workspace, view reports.DashboardGant
 					ResourceClass:  firstNonEmpty(resource.Class, allocation.ResourceClass, weekly.ResourceClass),
 					Unit:           firstNonEmpty(allocation.Unit, weekly.Unit),
 					Capacity:       weekly.Capacity,
+					CapacityKnown:  known,
 					Planned:        weekly.Planned,
 					Overload:       weekly.Overload,
 					BucketType:     "week",
@@ -1314,28 +1352,12 @@ func dashboardGanttResourceLoads(ws domain.Workspace, view reports.DashboardGant
 					CapacityPerDay: capacityPerDay,
 				}
 				load.Concurrent = isConcurrentResourceUnit(ws.Capacities, allocation.ResourceID, load.Unit)
-				loadByResourceID[allocation.ResourceID] = load
+				loadByUnit[key] = load
 			}
-			working := days[allocation.ResourceID]
-			if load.Concurrent {
-				// Concurrent resources occupy every calendar day, but a dated
-				// whole-day removal still suppresses that day's load.
-				working.weekdays = nil
-			} else if start, err := time.Parse("2006-01-02", allocation.StartDate); err == nil {
-				// The allocation's amount per day was spread over these days.
-				finish, _ := time.Parse("2006-01-02", allocation.FinishDate)
-				if len(spreadDays(demandSpan{start: start, finish: finish, dated: true}, working)) == allocation.DurationDays {
-					working.weekdays = nil
-				}
-			}
-			for day := 0; day < allocation.DurationDays; day++ {
-				index := allocation.StartOffsetDays + day
-				if index < 0 || index >= view.DayCount {
-					continue
-				}
-				if (len(working.weekdays) > 0 || len(working.removedDates) > 0) && !working.availableDay(viewStart.AddDate(0, 0, index)) {
-					continue
-				}
+			start := viewStart.AddDate(0, 0, allocation.StartOffsetDays)
+			span := demandSpan{start: start, finish: start.AddDate(0, 0, allocation.DurationDays-1), dated: true}
+			for _, day := range spreadDays(span, days[allocation.ResourceID]) {
+				index := int(day.Sub(viewStart).Hours() / 24)
 				load.DailyAmounts[index] += allocation.AmountPerDay
 				if load.DailyAmounts[index] > load.PeakDaily {
 					load.PeakDaily = load.DailyAmounts[index]
@@ -1343,8 +1365,8 @@ func dashboardGanttResourceLoads(ws domain.Workspace, view reports.DashboardGant
 			}
 		}
 	}
-	loads := make([]reports.DashboardGanttResourceLoad, 0, len(loadByResourceID))
-	for _, load := range loadByResourceID {
+	loads := make([]reports.DashboardGanttResourceLoad, 0, len(loadByUnit))
+	for _, load := range loadByUnit {
 		load.Buckets = dashboardGanttWeeklyLoadBuckets(ws, view, *load)
 		load.MaxUtilizationRatio = 1
 		for _, bucket := range load.Buckets {
@@ -1356,6 +1378,9 @@ func dashboardGanttResourceLoads(ws domain.Workspace, view reports.DashboardGant
 	}
 	sort.Slice(loads, func(i, j int) bool {
 		if loads[i].Overload == loads[j].Overload {
+			if loads[i].ResourceID == loads[j].ResourceID {
+				return loads[i].Unit < loads[j].Unit
+			}
 			return loads[i].ResourceID < loads[j].ResourceID
 		}
 		return loads[i].Overload > loads[j].Overload
@@ -1405,17 +1430,18 @@ func dashboardGanttWeeklyLoadBuckets(ws domain.Workspace, view reports.Dashboard
 	result := make([]reports.DashboardGanttResourceLoadBucket, 0, len(orderedKeys))
 	for _, key := range orderedKeys {
 		bucket := bucketsByKey[key]
-		capacity := resourceCapacityBetween(ws, load.ResourceID, load.Unit, bucket.start, bucket.finish)
+		capacity, known := resourceCapacityBetween(ws, load.ResourceID, load.Unit, bucket.start, bucket.finish)
 		utilizationRatio := 0.0
 		if capacity > 0 {
 			utilizationRatio = bucket.planned / capacity
 		}
 		overload := 0.0
-		if capacity > 0 && bucket.planned > capacity {
+		if known && roundDashboardFloat(bucket.planned) > roundDashboardFloat(capacity) {
 			overload = bucket.planned - capacity
 		}
 		result = append(result, reports.DashboardGanttResourceLoadBucket{
 			Label:            key,
+			CapacityKnown:    known,
 			StartDate:        bucket.start.Format("2006-01-02"),
 			FinishDate:       bucket.finish.Format("2006-01-02"),
 			Capacity:         roundDashboardFloat(capacity),
@@ -1804,7 +1830,7 @@ func trackingRowNeedsReview(row reports.DashboardTrackingRow) bool {
 // resourceCapacityBetween is the capacity of a resource, or of a pool's
 // members, for the days from start to finish inclusive: weekly capacity
 // prorated by day and by effective dates, slot capacity in full.
-func resourceCapacityBetween(ws domain.Workspace, resourceID, unit string, start, finish time.Time) float64 {
+func resourceCapacityBetween(ws domain.Workspace, resourceID, unit string, start, finish time.Time) (float64, bool) {
 	members := []string{resourceID}
 	for _, pool := range ws.ResourcePools {
 		if pool.ID == resourceID {
@@ -1816,13 +1842,19 @@ func resourceCapacityBetween(ws domain.Workspace, resourceID, unit string, start
 	}
 	days := workingDays(ws.Availabilities)
 	total := 0.0
+	known := false
 	for _, member := range members {
 		for _, capacity := range ws.Capacities {
 			if capacity.ResourceRef.ID != member || capacity.Unit != unit {
 				continue
 			}
+			from, to := capacityEffectiveRange(capacity)
+			if capacity.Period == "month" || from.After(finish) || to.Before(start) {
+				continue
+			}
+			known = true
 			total += capacityInWeek(capacity, start, finish, days[member])
 		}
 	}
-	return total
+	return total, known
 }

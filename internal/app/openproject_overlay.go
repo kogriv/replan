@@ -60,7 +60,7 @@ func dashboardOpenProjectOverlay(ws domain.Workspace, overview reports.Dashboard
 			overlay.OpenProposalCount++
 		}
 	}
-	overlay.Resources, overlay.OverloadedWeeks = overlayResources(ws, overview, index, raw)
+	overlay.Resources, overlay.OverloadedWeeks = overlayResources(ws, overview, index)
 
 	for _, link := range overview.OpenProject.Links {
 		ganttTask := taskByID[link.TaskID]
@@ -336,28 +336,25 @@ func (index overlayIndex) describeWorkPackage(row *reports.DashboardOpenProjectO
 		lane := &row.ResourceDemands[i]
 		lane.ResourceName = index.resourceName(lane.ResourceID)
 		lane.Concurrent = isConcurrentResourceUnit(index.ws.Capacities, lane.ResourceID, lane.Unit)
-		lane.DailyCapacity = roundDashboardFloat(index.dailyCapacity(lane.ResourceID, lane.Unit, lane.StartDate, lane.FinishDate))
+		capacity, known := index.dailyCapacity(lane.ResourceID, lane.Unit, lane.StartDate, lane.FinishDate)
+		lane.DailyCapacity, lane.DailyCapacityKnown = roundDashboardFloat(capacity), known
 	}
 }
 
 // dailyCapacity is the capacity in effect on the first working day of a
 // window, for one working day: a week's capacity is shared by its working
 // days, a slot capacity is the number of slots.
-func (index overlayIndex) dailyCapacity(resourceID, unit, startText, finishText string) float64 {
+func (index overlayIndex) dailyCapacity(resourceID, unit, startText, finishText string) (float64, bool) {
 	start, startOK := parseWorkloadDate(startText)
 	finish, finishOK := parseWorkloadDate(finishText)
 	if !startOK {
-		return 0
+		return 0, false
 	}
 	if !finishOK || finish.Before(start) {
 		finish = start
 	}
-	for day := start; !day.After(finish); day = day.AddDate(0, 0, 1) {
-		if capacity := resourceCapacityBetween(index.ws, resourceID, unit, day, day); capacity > 0 {
-			return capacity
-		}
-	}
-	return 0
+	days := spreadDays(demandSpan{start: start, finish: finish, dated: true}, index.days[resourceID])
+	return resourceCapacityBetween(index.ws, resourceID, unit, days[0], days[0])
 }
 
 // overlayPersonActions keeps the next actions a person has to take.
@@ -378,9 +375,8 @@ func overlayPersonActions(actions []reports.DashboardNextAction, index overlayIn
 }
 
 // overlayResources lists every resource and unit the plan uses with its
-// weeks, and the overloaded resource-weeks that have not ended by the status
-// date, busiest first.
-func overlayResources(ws domain.Workspace, overview reports.DashboardOverview, index overlayIndex, raw bool) ([]reports.DashboardOpenProjectOverlayResource, []reports.DashboardOpenProjectOverlayOverloadWeek) {
+// weeks, and the overloaded resource-weeks from the status week onward.
+func overlayResources(ws domain.Workspace, overview reports.DashboardOverview, index overlayIndex) ([]reports.DashboardOpenProjectOverlayResource, []reports.DashboardOpenProjectOverlayOverloadWeek) {
 	classes := map[string]string{}
 	for _, resource := range ws.Resources {
 		classes[resource.ID] = resource.Class
@@ -398,62 +394,43 @@ func overlayResources(ws domain.Workspace, overview reports.DashboardOverview, i
 		}
 		for _, bucket := range load.Buckets {
 			resource.Weeks = append(resource.Weeks, reports.DashboardOpenProjectOverlayWeekBucket{
-				Label:      bucket.Label,
-				StartDate:  bucket.StartDate,
-				FinishDate: bucket.FinishDate,
-				Capacity:   bucket.Capacity,
-				Planned:    bucket.Planned,
-				Overload:   bucket.Overload,
+				Label:         bucket.Label,
+				StartDate:     bucket.StartDate,
+				FinishDate:    bucket.FinishDate,
+				Capacity:      bucket.Capacity,
+				CapacityKnown: bucket.CapacityKnown,
+				Planned:       bucket.Planned,
+				Overload:      bucket.Overload,
 			})
 		}
 		resources = append(resources, resource)
 	}
-	return resources, overloadedWeeksAhead(ws, overview, index, raw)
+	return resources, overloadedWeeksAhead(overview, index)
 }
 
-// overloadedWeeksAhead runs the weekly workload for every week of the plan
-// from the status week on, so the plugin's counter and `replan workload`
-// agree: done work does not count, remaining work does.
-func overloadedWeeksAhead(ws domain.Workspace, overview reports.DashboardOverview, index overlayIndex, raw bool) []reports.DashboardOpenProjectOverlayOverloadWeek {
-	weeks := map[string]bool{}
-	for _, load := range overview.Gantt.ResourceLoads {
-		for _, bucket := range load.Buckets {
-			if bucket.FinishDate >= overview.StatusDate {
-				weeks[bucket.Label] = true
-			}
-		}
-	}
-	labels := make([]string, 0, len(weeks))
-	for label := range weeks {
-		labels = append(labels, label)
-	}
-	sort.Strings(labels)
-	service := NewWorkloadService(workspaceInMemory{ws: ws})
+// Use the dashboard's full ISO weeks, including demand-only weeks. The
+// planned buckets at either edge of the chart can cover only part of a week.
+func overloadedWeeksAhead(overview reports.DashboardOverview, index overlayIndex) []reports.DashboardOpenProjectOverlayOverloadWeek {
+	statusWeek := isoWeekString(overview.StatusDate)
 	result := []reports.DashboardOpenProjectOverlayOverloadWeek{}
-	for _, label := range labels {
-		workload, err := service.Calculate(context.Background(), WorkloadRequest{Week: label, Raw: raw})
-		if err != nil {
-			continue
-		}
-		for _, row := range workload.Resources {
-			if row.Overload <= 0 {
+	for _, row := range overview.WorkloadPage.Data.Resources {
+		for _, cell := range row.Weeks {
+			if cell.Week == "" || cell.Week < statusWeek || cell.Overload <= 0 {
 				continue
 			}
-			load := row.Reserved
+			load := cell.Reserved
 			if load == 0 {
-				load = row.Remaining
+				load = cell.Remaining
 			}
 			result = append(result, reports.DashboardOpenProjectOverlayOverloadWeek{
 				ResourceID:   row.ResourceID,
 				ResourceName: firstNonEmpty(row.ResourceName, index.resourceName(row.ResourceID)),
-				Unit:         row.Unit,
-				Week:         label,
-				Capacity:     row.Capacity,
-				Load:         load,
-				Overload:     roundDashboardFloat(row.Overload),
+				Unit:         row.Unit, Week: cell.Week, Capacity: cell.Capacity,
+				Load: load, Overload: roundDashboardFloat(cell.Overload),
 			})
 		}
 	}
+	sort.SliceStable(result, func(i, j int) bool { return result[i].Week < result[j].Week })
 	return result
 }
 

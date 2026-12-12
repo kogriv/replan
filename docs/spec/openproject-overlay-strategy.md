@@ -191,7 +191,28 @@ Version 2 adds, at project level:
 | `resources` | every resource and unit the plan uses: `id`, `name`, `class`, `unit`, `concurrent`, `working_weekdays` (Monday first; absent means every day) and `weeks`, one per ISO week of the span with `capacity` in effect that week, `planned` load and `overload`; for a concurrent resource `planned` is the busiest day |
 | `overloaded_weeks` | resource-weeks from the status week on that `replan workload --week` reports as overloaded: `resource_id`, `resource_name`, `unit`, `week`, `capacity`, `load` (remaining or reserved), `overload`; done work does not count |
 
-and per work package:
+Each load row is identified by resource ID and exact unit. Match a week to
+`overloaded_weeks` by both fields and the ISO week label, before formatting
+the unit. A legacy overload without a unit can match only when that resource
+has one unit. The task's `overloaded_resource_ids` is a summary for the
+selected week. Use the demand's `overloaded` flag for individual lanes.
+
+The axis includes dated demand windows even outside task dates. A task
+without dates keeps its dated lanes and has no task bar. Weekly buckets
+compare planned amounts with capacity over the displayed days.
+`overloaded_weeks` uses full ISO weeks, starting with the status week,
+and compares reserved or remaining load with full weekly capacity. For
+example, 42 hours planned and 40 remaining against 24 hours per week give
+16 hours of remaining overload even if only Monday appears in the chart.
+
+Version 2 adds `weeks[].capacity_known` and demand `daily_capacity_known`.
+Known zero makes all positive load excess. Show a capped marker without a
+percentage. Missing, out-of-effect and monthly-only capacity give no weekly
+entitlement or overload calculation. For older artifacts without a presence
+flag, only a positive capacity is known. A missing numeric daily capacity
+with a true flag means zero.
+
+Each work package includes these fields.
 
 | Field | Meaning |
 |---|---|
@@ -202,7 +223,7 @@ and per work package:
 | `open_proposals` | open proposals about the task or its demands: `id`, `type`, `target_id`, `rationale` |
 | `dependencies` | `direction` (`predecessor` or `successor`), the other task's `task_id`, `task_title`, `work_package_id`, `task_status`, and the dependency's `id`, `status`, `criticality` |
 
-and per resource demand: `resource_name`, `concurrent`, and
+Each resource demand also carries `resource_name`, `concurrent`, and
 `daily_capacity`, the capacity in effect on the window's first working day
 for one working day (a week's capacity shared by its working days, or the
 number of slots). With `amount_per_day` it gives the lane height the design

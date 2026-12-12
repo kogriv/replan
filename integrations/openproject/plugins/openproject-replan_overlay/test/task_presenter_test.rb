@@ -104,4 +104,11 @@ class TaskPresenterTest < Minitest::Test
     refute OpenProject::ReplanOverlay::TaskPresenter.new(overlay: overlay, row: { "title" => "Old" }).detailed?
     assert task.detailed?
   end
+
+  def test_task_axis_includes_an_earlier_demand_window
+    lane = row["resource_demands"].first.merge("start_date" => "2026-08-03", "finish_date" => "2026-08-05", "start_offset_days" => 0)
+    chart = task("resource_demands" => [lane]).gantt
+    assert_equal "2026-08-03", chart.from_date
+    assert_equal 1, chart.tasks.first["lanes"].size
+  end
 end

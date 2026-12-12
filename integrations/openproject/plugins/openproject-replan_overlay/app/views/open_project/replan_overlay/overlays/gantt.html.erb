@@ -66,7 +66,7 @@
       <div class="replan-gantt__legend">
         <span>Bar: the task's planned window.</span>
         <span>Lane: a resource's participation window; its height is the daily load over daily capacity, the dashed line is 100%, red is above it.</span>
-        <% if @show_load %><span>Load by week: bar height is a resource's planned load over its capacity that week, the dashed line is 100%; red above it is still overloaded, grey above it went over as planned but that work is done; faded weeks are past.</span><% end %>
+        <% if @show_load %><span>Load by week: bar height is a resource's planned load over its capacity that week, the dashed line is 100%; red above it is still overloaded, grey above it shows planned excess without a remaining weekly overload. A full bar at zero capacity marks positive load. Faded weeks are past.</span><% end %>
         <span>Dotted line: the status date, <%= h @presenter.date_label(@gantt.status_date) %>.</span>
       </div>
     </div>

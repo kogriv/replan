@@ -12,13 +12,14 @@ import (
 	"github.com/kogriv/replan/internal/reports"
 )
 
-func (s ReportService) dashboardPages(ctx context.Context, ws domain.Workspace, overview reports.DashboardOverview, raw bool) (reports.DashboardWorkloadPage, reports.DashboardScenariosPage, reports.DashboardProposalsPage, reports.DashboardEstimatesPage) {
+func (s ReportService) dashboardPages(ctx context.Context, ws domain.Workspace, overview reports.DashboardOverview, raw bool) (reports.DashboardWorkloadPage, reports.DashboardScenariosPage, reports.DashboardProposalsPage, reports.DashboardEstimatesPage, error) {
 	metadata := dashboardPageMetadata(overview)
 	pageService := NewReportService(workspaceInMemory{ws: ws, projectPath: s.loader.ProjectPath()})
-	return pageService.dashboardWorkloadPage(ctx, ws, overview, metadata, raw),
+	workload, err := pageService.dashboardWorkloadPage(ctx, ws, overview, metadata, raw)
+	return workload,
 		pageService.dashboardScenariosPage(ctx, ws, overview, metadata),
 		dashboardProposalsPage(ws, metadata),
-		pageService.dashboardEstimatesPage(ctx, ws, metadata)
+		pageService.dashboardEstimatesPage(ctx, ws, metadata), err
 }
 
 func dashboardPageMetadata(overview reports.DashboardOverview) reports.DashboardPageMetadata {
@@ -29,7 +30,7 @@ func dashboardPageMetadata(overview reports.DashboardOverview) reports.Dashboard
 	}
 }
 
-func (s ReportService) dashboardWorkloadPage(ctx context.Context, ws domain.Workspace, overview reports.DashboardOverview, metadata reports.DashboardPageMetadata, raw bool) reports.DashboardWorkloadPage {
+func (s ReportService) dashboardWorkloadPage(ctx context.Context, ws domain.Workspace, overview reports.DashboardOverview, metadata reports.DashboardPageMetadata, raw bool) (reports.DashboardWorkloadPage, error) {
 	weeks, windowStart, windowFinish := dashboardWorkloadWeeks(overview)
 	page := reports.DashboardWorkloadPage{DashboardPageMetadata: metadata, Data: reports.DashboardWorkloadData{
 		ScenarioID: overview.ScenarioID, WindowStart: windowStart, WindowFinish: windowFinish, Weeks: weeks, Resources: []reports.DashboardWorkloadResource{},
@@ -40,7 +41,10 @@ func (s ReportService) dashboardWorkloadPage(ctx context.Context, ws domain.Work
 		taskTitles[task.ID] = task.Title
 	}
 	for _, week := range page.Data.Weeks {
-		result, _ := NewWorkloadService(s.loader).Calculate(ctx, WorkloadRequest{Week: week, ScenarioID: overview.ScenarioID, WithDemands: true, Raw: raw})
+		result, err := NewWorkloadService(s.loader).Calculate(ctx, WorkloadRequest{Week: week, ScenarioID: overview.ScenarioID, WithDemands: true, Raw: raw})
+		if err != nil {
+			return page, fmt.Errorf("dashboard workload %s: %w", week, err)
+		}
 		for _, warning := range result.Warnings {
 			issue := diagnosticToReportIssue(warning)
 			if !slices.Contains(page.Warnings, issue) {
@@ -64,7 +68,7 @@ func (s ReportService) dashboardWorkloadPage(ctx context.Context, ws domain.Work
 				utilization = &value
 			}
 			cell := reports.DashboardWorkloadCell{Week: week, Capacity: row.Capacity, Planned: row.Planned, Reserved: row.Reserved, Actual: row.Actual, Remaining: row.Remaining, RemainingPartial: row.RemainingPartial, Overload: row.Overload, UnlevelledPlanned: row.UnlevelledPlanned, UnlevelledRemaining: row.UnlevelledRemaining, Utilization: utilization, Demands: []reports.DashboardWorkloadDemand{}}
-			if row.Capacity == 0 && load > 0 {
+			if row.capacityKnown && row.Capacity == 0 && load > 0 {
 				cell.Shortage = load
 			}
 			for _, demand := range row.Demands {
@@ -104,13 +108,13 @@ func (s ReportService) dashboardWorkloadPage(ctx context.Context, ws domain.Work
 			}
 		}
 	}
-	return page
+	return page, nil
 }
 
 func dashboardWorkloadWeeks(overview reports.DashboardOverview) ([]string, string, string) {
 	statusWeek := isoWeekString(overview.StatusDate)
 	if statusWeek == "" {
-		statusWeek = overview.Week
+		statusWeek = firstNonEmpty(overview.Week, isoWeekString(overview.Gantt.StartDate))
 	}
 	statusStart, _, ok := workloadWeekRange(statusWeek)
 	if !ok {

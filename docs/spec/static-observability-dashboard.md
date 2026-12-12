@@ -254,6 +254,19 @@ means utilization or intensity.
 - `intensity_percent`;
 - `over_capacity`.
 
+The axis includes demand windows that extend beyond the task or belong to an
+unscheduled task. Each allocation uses capacity in its own window. When all
+regular days are removed by exceptions, the shared workload spread retains
+the demand on those regular days. A window with no regular days uses all its
+calendar days. Neither fallback changes task dates.
+
+Each `resource_loads` row belongs to one resource ID and exact unit. Its
+summary covers the selected week. Each ISO week bucket uses the planned sum
+(or concurrent peak) and capacity over the part of the week on the axis.
+Rows and buckets expose `capacity_known`. At known zero, positive planned
+load is entirely over capacity. Unknown capacity produces no overload.
+Utilization is meaningful only for positive capacity.
+
 The aggregated resource load section uses authoritative week-level buckets for
 the current MVP. `raw/gantt.json` exposes `bucket_type`, `waterline_ratio`,
 `max_utilization_ratio` and per-bucket capacity, planned amount, utilization
