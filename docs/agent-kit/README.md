@@ -233,6 +233,12 @@ the plan. Preview delivery using the private `REPLAN_OVERLAY_PUBLISH_TARGET`,
 check the destination is scoped to the intended project, and publish after
 review. Preview and apply the work-package link for the selected task.
 
+If the agent must publish without an operator, give it a dedicated publisher
+identity whose destination enforces the project boundary. Require a preview
+for the exact artifact and verify the live readback from a run by that agent.
+The project setting in a local helper does not restrict a shared SSH key.
+Keep operator credentials out of the agent's publishing settings.
+
 **Owner has visible plan** means the owner (or intended permitted viewer)
 opens the live project and follows the **RePlan** link from the bound work
 package. Check the current dates in OpenProject and the resource plan in the

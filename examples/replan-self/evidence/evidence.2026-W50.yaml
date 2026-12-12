@@ -365,3 +365,23 @@ evidence:
     targets:
       - kind: task
         id: task.self.verify-end-to-end-openproject-onboarding
+  - id: evidence.self.end-to-end-openproject-onboarding-self-service-approved
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T10:24:53+07:00"
+    summary: Owner approved finishing the existing onboarding task with a project-scoped self-service overlay publisher, a required preview and a control run by the consumer agent. Shared operator credentials and OpenProject roles must stay unchanged.
+    targets:
+      - kind: task
+        id: task.self.verify-end-to-end-openproject-onboarding
+  - id: evidence.self.end-to-end-openproject-onboarding-self-service-verified
+    type: agent_observation
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T10:30:16+07:00"
+    summary: The private consumer agent built, previewed, and applied its own fresh overlay without operator credentials; the live OpenProject container independently matched its readback hash and 25 bindings. The dedicated service identity cannot write to sibling project paths. Live checks refused shell, forwarding, peer project names and artifacts, missing receipts and modified bytes; those checks preserved the live file. The deployed receiver passed 11 focused tests. No OpenProject roles or consumer plan data changed. Delegated implementation elapsed 155.584 seconds; coordination elapsed 296 seconds from registration through the live check.
+    targets:
+      - kind: task
+        id: task.self.verify-end-to-end-openproject-onboarding
