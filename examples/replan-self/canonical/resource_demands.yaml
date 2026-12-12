@@ -20946,6 +20946,6 @@ resource_demands:
     role: ci_runtime
     unit: ci_minutes
     planned_amount: 4
-    remaining_amount: 4
+    remaining_amount: 0
     criticality: required
     status: active

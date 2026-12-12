@@ -9987,7 +9987,7 @@
           "raw": "Tag the exact accepted v0.6.1 source commit 5b49c01 and push only that tag. Verify the hosted Release build, archive checksums against the accepted local candidate, and provenance. Do not create a release, upload release assets, modify work package dates or switch consumers."
         },
         "status": {
-          "name": "In progress"
+          "name": "Developed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10001,7 +10001,7 @@
             "href": "/api/v3/work_packages/2445"
           },
           "status": {
-            "title": "In progress"
+            "title": "Developed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

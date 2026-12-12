@@ -615,3 +615,25 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.rebuild-v061-after-utc-ci-fix-verified
+  - id: actual.self-verify-v061-tagged-release-build.ci-github-actions.20261212T1318300700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.verify-v061-tagged-release-build
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.verify-v061-tagged-release-build.ci
+    resource_ref:
+      kind: resource
+      id: resource.ci.github-actions
+    amount: 3
+    unit: ci_minutes
+    measurement: measured
+    occurred_at: "2026-12-12T13:18:30+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.verify-v061-tagged-release-build-passed

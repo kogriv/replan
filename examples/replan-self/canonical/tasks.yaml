@@ -9976,7 +9976,7 @@ tasks:
     title: Verify the tagged v0.6.1 Release build without publishing
     description: Tag the exact accepted v0.6.1 source commit 5b49c01 and push only that tag. Verify the hosted Release build, archive checksums against the accepted local candidate, and provenance. Do not create a release, upload release assets, modify work package dates or switch consumers.
     type: implementation
-    tracking_status: in_progress
+    tracking_status: review_ready
     assignee_hint:
       kind: resource
       id: resource.human.maintainer

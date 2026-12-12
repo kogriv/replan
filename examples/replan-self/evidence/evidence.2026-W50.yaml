@@ -570,3 +570,14 @@ evidence:
     targets:
       - kind: project
         id: project.replan-self
+  - id: evidence.self.verify-v061-tagged-release-build-passed
+    type: agent_observation
+    url: https://github.com/kogriv/replan/actions/runs/48940379480
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T13:18:28+07:00"
+    summary: The signed provenance for all six CLI archives and SHA256SUMS was verified for the annotated v0.6.1 tag on 5b49c01528199bc9892c7826b628c468c226e9a1. Hosted Release build passed; downloaded and local CLI manifests matched, all CLI sums verified, and the Windows Agent Kit digest matched native-tested local bytes. Linux kit tarballs passed validation but their archive hashes differed. GitHub measured three CI minutes. There is no published GitHub Release.
+    targets:
+      - kind: task
+        id: task.self.verify-v061-tagged-release-build
