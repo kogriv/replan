@@ -1,0 +1,25 @@
+baseline:
+  id: baseline.2026-12-12.sync-guard
+  name: Guard sync against incomplete or stale local state
+  scope: tasks
+  created_at: "2026-12-12T16:09:26+07:00"
+  approved_at: "2026-12-12T16:09:26+07:00"
+  approved_by:
+    kind: actor
+    id: actor.human.maintainer
+  included_tasks:
+    - kind: task
+      id: task.self.guard-sync-against-incomplete-replan-commit
+      priority: 500
+  included_demands:
+    - kind: resource_demand
+      id: resource_demand.guard-sync-against-incomplete-replan-commit.codex
+      task: task.self.guard-sync-against-incomplete-replan-commit
+      resource: resource.ai.codex.local
+      unit: agent_hours
+      planned_amount: 1.5
+  assumptions:
+    - Estimate 1.5 agent hours for a consistent local snapshot, guarded sync decisions and interrupted-write regression tests.
+  seal:
+    algorithm: sha256
+    digest: afbbe93398608dcca96d33c6f04edcd0fdf1c6a1d38f6109ff9e84b459a75b5f

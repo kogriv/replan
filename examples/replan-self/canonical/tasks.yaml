@@ -10062,7 +10062,7 @@ tasks:
     title: Reject changed or moved work packages before OpenProject write-back
     description: Audit findings F03 and F04. Bind updates to the reviewed OpenProject project, expected old fields, and exact checked work-package version. Refuse stale or moved records and verify the stored response. Cover point updates and date/status batches with offline fixtures, including mid-batch drift; keep existing guarded write-back scope.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     priority: 800
     assignee_hint:
       kind: resource
@@ -10081,7 +10081,7 @@ tasks:
     title: Guard OpenProject sync against incomplete or stale RePlan state
     description: Audit findings F07. Make a consistent local planning snapshot and fail closed on pending journals or unavailable state before sync effects. Verify expected local values before applying imported changes. Do not hold a project lock during a network exchange or imply cross-system atomicity. Exercise offline helpers and interrupted-commit fixtures.
     type: implementation
-    tracking_status: not_started
+    tracking_status: in_progress
     priority: 500
     assignee_hint:
       kind: resource
@@ -10089,13 +10089,13 @@ tasks:
     resource_demands:
       - kind: resource_demand
         id: resource_demand.guard-sync-against-incomplete-replan-commit.codex
+    tags:
+      - astra-audit-v061
     source_refs:
       - source: openproject
         object_type: work_package
         object_id: "2451"
         url: https://op.example.internal/work_packages/2451
-    tags:
-      - astra-audit-v061
   - id: task.self.make-overlay-workload-unit-safe-and-complete
     title: Preserve workload units and dated demand in Gantt and OpenProject overlay
     description: Audit findings F05 and F08. Keep resource, unit and week distinct across the profile and overload highlights. Preserve demand-only windows, handle explicit zero capacity distinctly from unknown capacity, and retain demand when its workdays are unavailable. Compare workload, Gantt JSON, overlay and Ruby presenter on independent golden cases.

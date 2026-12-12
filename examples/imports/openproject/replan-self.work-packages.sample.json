@@ -10132,7 +10132,7 @@
           "raw": "Audit findings F03 and F04. Bind updates to the reviewed OpenProject project, expected old fields, and exact checked work-package version. Refuse stale or moved records and verify the stored response. Cover point updates and date/status batches with offline fixtures, including mid-batch drift; keep existing guarded write-back scope."
         },
         "status": {
-          "name": "Developed"
+          "name": "Closed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10146,7 +10146,7 @@
             "href": "/api/v3/work_packages/2450"
           },
           "status": {
-            "title": "Developed"
+            "title": "Closed"
           },
           "assignee": {
             "href": "/api/v3/users/101",
@@ -10161,7 +10161,7 @@
           "raw": "Audit findings F07. Make a consistent local planning snapshot and fail closed on pending journals or unavailable state before sync effects. Verify expected local values before applying imported changes. Do not hold a project lock during a network exchange or imply cross-system atomicity. Exercise offline helpers and interrupted-commit fixtures."
         },
         "status": {
-          "name": "New"
+          "name": "In progress"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10175,7 +10175,7 @@
             "href": "/api/v3/work_packages/2451"
           },
           "status": {
-            "title": "New"
+            "title": "In progress"
           },
           "assignee": {
             "href": "/api/v3/users/101",
