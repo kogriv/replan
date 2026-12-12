@@ -9900,7 +9900,7 @@
           "raw": "Build and check the exact approved untagged release candidate from a clean checkout on the delegated build host. Verify all six CLI and three agent-kit archives, the pinned Go toolchain, checksums and binary vulnerability checks. Keep release notes and artifacts local; do not create or push a tag, push any branch, publish anything or switch consumers."
         },
         "status": {
-          "name": "Developed"
+          "name": "Closed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -9914,7 +9914,7 @@
             "href": "/api/v3/work_packages/2442"
           },
           "status": {
-            "title": "Developed"
+            "title": "Closed"
           },
           "assignee": {
             "href": "/api/v3/users/101",

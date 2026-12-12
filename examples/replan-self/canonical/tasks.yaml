@@ -9922,7 +9922,7 @@ tasks:
     title: Prepare and verify the RePlan v0.6.1 release candidate locally
     description: Build and check the exact approved untagged release candidate from a clean checkout on the delegated build host. Verify all six CLI and three agent-kit archives, the pinned Go toolchain, checksums and binary vulnerability checks. Keep release notes and artifacts local; do not create or push a tag, push any branch, publish anything or switch consumers.
     type: implementation
-    tracking_status: review_ready
+    tracking_status: accepted
     assignee_hint:
       kind: resource
       id: resource.human.maintainer

@@ -431,3 +431,16 @@ evidence:
     targets:
       - kind: task
         id: task.self.verify-v061-local-release-candidate
+  - id: evidence.self.accept-verify-v061-local-release-candidate
+    type: decision
+    subtype: operator_acceptance
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T11:54:20+07:00"
+    confidence: observed
+    summary: Maintainer accepted the locally verified untagged v0.6.1 candidate at 5ce1a4e. Preserve both task date fields. No tag, branch push, publication or consumer switch was authorized.
+    targets:
+      - kind: task
+        id: task.self.verify-v061-local-release-candidate
