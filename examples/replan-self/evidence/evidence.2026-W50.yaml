@@ -606,3 +606,14 @@ evidence:
     targets:
       - kind: project
         id: project.replan-self
+  - id: evidence.self.publish-v061-release-and-notify-consumers-verified
+    type: agent_observation
+    url: https://github.com/kogriv/replan/releases/tag/v0.6.1
+    actor_ref:
+      kind: actor
+      id: actor.ai.agent.executor
+    observed_at: "2026-12-12T13:26:05+07:00"
+    summary: The existing v0.6.1 tag on 5b49c01528199bc9892c7826b628c468c226e9a1 was published as a GitHub Release. Eleven public downloads matched the verified local files, both checksum manifests passed, and the downloaded CLI manifest attestation verified. Both authorized notifications were accepted by the delivery channel; a scoped real-task pilot was handed off. No tag or shared consumer configuration was changed.
+    targets:
+      - kind: task
+        id: task.self.publish-v061-release-and-notify-consumers

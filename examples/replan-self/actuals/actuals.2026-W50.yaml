@@ -637,3 +637,25 @@ actuals:
     evidence_refs:
       - kind: evidence
         id: evidence.self.verify-v061-tagged-release-build-passed
+  - id: actual.self-publish-v061-release-and-notify-consumers.environment-local-dev.20261212T1326100700.work-consumed
+    type: work_consumed
+    task_ref:
+      kind: task
+      id: task.self.publish-v061-release-and-notify-consumers
+    demand_ref:
+      kind: resource_demand
+      id: resource_demand.publish-v061-release-and-notify-consumers.local-dev
+    resource_ref:
+      kind: resource
+      id: resource.environment.local-dev
+    amount: 1
+    unit: concurrent_slots
+    measurement: measured
+    occurred_at: "2026-12-12T13:26:10+07:00"
+    status_date: "2026-12-12"
+    accepted_by:
+      kind: actor
+      id: actor.ai.agent.executor
+    evidence_refs:
+      - kind: evidence
+        id: evidence.self.publish-v061-release-and-notify-consumers-verified

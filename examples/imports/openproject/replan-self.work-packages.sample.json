@@ -10016,7 +10016,7 @@
           "raw": "Publish the accepted v0.6.1 release on the existing verified tag. Upload the six CLI and three Agent Kit archives and both checksum manifests, verify published downloads, and notify authorized consumer sessions. Do not move the tag or change consumer project configurations."
         },
         "status": {
-          "name": "In progress"
+          "name": "Developed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10030,7 +10030,7 @@
             "href": "/api/v3/work_packages/2446"
           },
           "status": {
-            "title": "In progress"
+            "title": "Developed"
           },
           "assignee": {
             "href": "/api/v3/users/101",
