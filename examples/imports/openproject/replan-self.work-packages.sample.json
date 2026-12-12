@@ -1,7 +1,7 @@
 {
   "_type": "Collection",
-  "total": 356,
-  "count": 356,
+  "total": 357,
+  "count": 357,
   "_embedded": {
     "elements": [
       {
@@ -10306,7 +10306,7 @@
           "raw": "Reconcile all eleven technical findings with accepted fixes, tests and remaining limitations. Prepare a staged release plan covering CLI, Agent Kits, compatibility, plugin and overlay rollout, verification, rollback and consumer handoff. Planning only: no release builds, pushes, tags, publication or deployment."
         },
         "status": {
-          "name": "Developed"
+          "name": "Closed"
         },
         "assignee": {
           "name": "RePlan maintainer"
@@ -10320,7 +10320,36 @@
             "href": "/api/v3/work_packages/2456"
           },
           "status": {
-            "title": "Developed"
+            "title": "Closed"
+          },
+          "assignee": {
+            "href": "/api/v3/users/101",
+            "title": "RePlan maintainer"
+          }
+        }
+      },
+      {
+        "id": 2457,
+        "subject": "Prepare and verify the RePlan v0.6.2 release candidate locally",
+        "description": {
+          "raw": "Select a clean source commit with release notes. Check outgoing history and package privacy, local CI equivalents, format compatibility, six CLI archives and three independently reproduced Agent Kits, including native Windows verification. Record the inventory and blockers. No push, tag, publication, consumer upgrade or deployment."
+        },
+        "status": {
+          "name": "In progress"
+        },
+        "assignee": {
+          "name": "RePlan maintainer"
+        },
+        "estimatedTime": "PT0H",
+        "spentTime": "PT0H",
+        "startDate": "",
+        "dueDate": "",
+        "_links": {
+          "self": {
+            "href": "/api/v3/work_packages/2457"
+          },
+          "status": {
+            "title": "In progress"
           },
           "assignee": {
             "href": "/api/v3/users/101",

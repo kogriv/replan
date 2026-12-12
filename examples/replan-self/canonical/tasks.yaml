@@ -10176,7 +10176,7 @@ tasks:
     title: Review audit closure and plan the v0.6.2 maintenance release
     description: 'Reconcile all eleven technical findings with accepted fixes, tests and remaining limitations. Prepare a staged release plan covering CLI, Agent Kits, compatibility, plugin and overlay rollout, verification, rollback and consumer handoff. Planning only: no release builds, pushes, tags, publication or deployment.'
     type: planning
-    tracking_status: review_ready
+    tracking_status: accepted
     assignee_hint:
       kind: resource
       id: resource.human.maintainer
@@ -10188,3 +10188,21 @@ tasks:
         object_type: work_package
         object_id: "2456"
         url: https://op.example.internal/work_packages/2456
+  - id: task.self.verify-v062-local-release-candidate
+    title: Prepare and verify the RePlan v0.6.2 release candidate locally
+    description: Select a clean source commit with release notes. Check outgoing history and package privacy, local CI equivalents, format compatibility, six CLI archives and three independently reproduced Agent Kits, including native Windows verification. Record the inventory and blockers. No push, tag, publication, consumer upgrade or deployment.
+    type: release
+    tracking_status: in_progress
+    assignee_hint:
+      kind: resource
+      id: resource.human.maintainer
+    resource_demands:
+      - kind: resource_demand
+        id: resource_demand.verify-v062-local-release-candidate.codex
+      - kind: resource_demand
+        id: resource_demand.verify-v062-local-release-candidate.local-dev
+    source_refs:
+      - source: openproject
+        object_type: work_package
+        object_id: "2457"
+        url: https://op.example.internal/work_packages/2457

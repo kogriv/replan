@@ -1088,3 +1088,27 @@ evidence:
     targets:
       - kind: task
         id: task.self.plan-v062-after-technical-audit
+  - id: evidence.self.audit-release-plan-accepted
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T20:06:51+07:00"
+    confidence: observed
+    summary: Maintainer accepted the technical audit closeout and the local preparation stage of the v0.6.2 release plan.
+    targets:
+      - kind: task
+        id: task.self.plan-v062-after-technical-audit
+  - id: evidence.self.v062-local-authorized
+    type: decision
+    source: chat
+    actor_ref:
+      kind: actor
+      id: actor.human.maintainer
+    observed_at: "2026-12-12T20:07:18+07:00"
+    confidence: observed
+    summary: Maintainer accepted the plan and authorized only the local candidate and verification stage for v0.6.2.
+    targets:
+      - kind: project
+        id: project.replan-self
